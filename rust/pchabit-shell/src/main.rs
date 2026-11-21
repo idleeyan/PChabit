@@ -285,7 +285,14 @@ fn payload_hardware(report: &serde_json::Value) -> serde_json::Value {
 /// 进程网速排行：直接问 netd 要快照（netd 每连接一线程，可以并发查，不影响宿主那条连接）。
 /// 返回 `{elev, sys:{su,sd,tu,td}, rate:[{n,p,u,d,c,su,sd}], today:[{n,u,d}]}`。
 #[tauri::command]
-fn net_procs(top: usize) -> Result<serde_json::Value, String> {
+async fn net_procs(top: usize)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || net_procs_impl(top))
+        .await
+        .map_err(|e| format!("net_procs 工作线程异常：{e}"))?
+}
+
+fn net_procs_impl(top: usize)-> Result<serde_json::Value, String> {
+
     let mut p = pchabit_collect::netd::Pipe::connect(3)
         .ok_or_else(|| "netd 未连接（守护进程没起）".to_string())?;
     let text = p
@@ -469,7 +476,16 @@ fn open_url(url: String) -> Result<String, String> {
 
 /// 批量取应用图标（32×32 BMP 的 data URL）。前端按进程名查表，取不到就显示占位。
 #[tauri::command]
-fn app_icons(procs: Vec<String>) -> serde_json::Value {
+async fn app_icons(procs: Vec<String>) -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(move || app_icons_impl(procs))
+        .await
+        .unwrap_or_else(|e| {
+            log_line(&format!("app_icons 工作线程异常：{e}"));
+            serde_json::json!({})
+        })
+}
+
+fn app_icons_impl(procs: Vec<String>) -> serde_json::Value {
     let t0 = std::time::Instant::now();
     let map = icons::icons_for(&procs);
     log_line(&format!(
@@ -486,7 +502,14 @@ fn app_icons(procs: Vec<String>) -> serde_json::Value {
 }
 
 #[tauri::command]
-fn app_search(q: String) -> Result<serde_json::Value, String> {
+async fn app_search(q: String)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || app_search_impl(q))
+        .await
+        .map_err(|e| format!("app_search 工作线程异常：{e}"))?
+}
+
+fn app_search_impl(q: String)-> Result<serde_json::Value, String> {
+
     pchabit_datad::search_json(&pchabit_datad::default_db(), &q)
 }
 
@@ -587,7 +610,14 @@ fn payload_category(report: &serde_json::Value) -> serde_json::Value {
 /// 桑基图数据：按天范围重算（`days <= 0` 表示全部历史）。页面里的范围按钮直接调这个，
 /// 不必重开窗口；口径与 `web_data` 一致。
 #[tauri::command]
-fn sankey_data(days: i64) -> Result<serde_json::Value, String> {
+async fn sankey_data(days: i64)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sankey_data_impl(days))
+        .await
+        .map_err(|e| format!("sankey_data 工作线程异常：{e}"))?
+}
+
+fn sankey_data_impl(days: i64)-> Result<serde_json::Value, String> {
+
     let today = pchabit_datad::today_local();
     let db = pchabit_datad::default_db();
     let days = days.clamp(0, 3650);
@@ -622,7 +652,16 @@ fn payload_sankey() -> serde_json::Value {
 
 /// 时间线换天：offset = -1 昨天 / 0 今天 / 1 明天，返回与启动注入同构的载荷。
 #[tauri::command]
-fn timeline_day(offset: i64) -> serde_json::Value {
+async fn timeline_day(offset: i64) -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(move || timeline_day_impl(offset))
+        .await
+        .unwrap_or_else(|e| {
+            log_line(&format!("timeline_day 工作线程异常：{e}"));
+            serde_json::json!({ "ok": false, "segments": [], "appCount": 0, "ms": 0.0 })
+        })
+}
+
+fn timeline_day_impl(offset: i64) -> serde_json::Value {
     let today = pchabit_datad::today_local();
     let date = pchabit_datad::date_shift(&today, offset);
     payload_timeline(&date, offset)
@@ -671,7 +710,14 @@ fn notes_delete(id: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn cleanup_data(days: i64) -> Result<String, String> {
+async fn cleanup_data(days: i64)-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || cleanup_data_impl(days))
+        .await
+        .map_err(|e| format!("cleanup_data 工作线程异常：{e}"))?
+}
+
+fn cleanup_data_impl(days: i64)-> Result<String, String> {
+
     // 清理前归档：设置页勾了 ArchiveBeforeCleanup 就先落一份整库备份
     let mut prefix = String::new();
     if setting_bool_default("ArchiveBeforeCleanup", false) {
@@ -695,7 +741,14 @@ fn cleanup_data(days: i64) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn backup_db() -> Result<String, String> {
+async fn backup_db()-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || backup_db_impl())
+        .await
+        .map_err(|e| format!("backup_db 工作线程异常：{e}"))?
+}
+
+fn backup_db_impl()-> Result<String, String> {
+
     let (path, size) = pchabit_datad::backup_now()?;
     log_line(&format!("[壳] 手动备份：{path}（{} MB）", (size as f64 / 1048576.0).round()));
     Ok(format!("备份完成：{path}（{} MB）", (size as f64 / 1048576.0).round()))
@@ -703,7 +756,14 @@ fn backup_db() -> Result<String, String> {
 
 /// 便签同步（WebDAV）：合并远端与本地，再把合并结果传回。
 #[tauri::command]
-fn notes_sync() -> Result<String, String> {
+async fn notes_sync()-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || notes_sync_impl())
+        .await
+        .map_err(|e| format!("notes_sync 工作线程异常：{e}"))?
+}
+
+fn notes_sync_impl()-> Result<String, String> {
+
     if !setting_bool_default("StickyNotesSyncEnabled", false) {
         return Err("设置里未启用便签同步（StickyNotesSyncEnabled）".to_string());
     }
@@ -714,14 +774,30 @@ fn notes_sync() -> Result<String, String> {
 
 /// 手动触发一次云备份（设置页按钮用）。
 #[tauri::command]
-fn cloud_backup_now() -> Result<String, String> {    let name = backup::cloud_backup()?;
+async fn cloud_backup_now()-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || cloud_backup_now_impl())
+        .await
+        .map_err(|e| format!("cloud_backup_now 工作线程异常：{e}"))?
+}
+
+fn cloud_backup_now_impl()-> Result<String, String> {
+    let name = backup::cloud_backup()?;
     log_line(&format!("[云备份] 手动上传完成：{name}"));
     Ok(format!("已上传 {name}"))
 }
 
 /// 云端的备份状态：最新文件 + 份数 + 上次同步时间。
 #[tauri::command]
-fn cloud_latest_info() -> serde_json::Value {
+async fn cloud_latest_info() -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(cloud_latest_info_impl)
+        .await
+        .unwrap_or_else(|e| {
+            log_line(&format!("cloud_latest_info 工作线程异常：{e}"));
+            serde_json::json!({ "ok": false, "error": "状态查询异常", "latest": "", "count": -1 })
+        })
+}
+
+fn cloud_latest_info_impl() -> serde_json::Value {
     let latest = backup::cloud_latest();
     let count = backup::cloud_names().map(|n| n.len() as i64).unwrap_or(-1);
     let v = serde_json::json!({
@@ -747,7 +823,14 @@ fn cloud_latest_info() -> serde_json::Value {
 
 /// 云端的最新备份下载到本地临时目录（**不覆盖当前库**，供用户自己决定要不要替换）。
 #[tauri::command]
-fn cloud_restore_download() -> Result<String, String> {
+async fn cloud_restore_download()-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || cloud_restore_download_impl())
+        .await
+        .map_err(|e| format!("cloud_restore_download 工作线程异常：{e}"))?
+}
+
+fn cloud_restore_download_impl()-> Result<String, String> {
+
     match backup::cloud_fetch_latest()? {
         Some(path) => {
             let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -766,10 +849,19 @@ fn cloud_restore_download() -> Result<String, String> {
     }
 }
 
-/// 前端要数据：一次同步查库 + 聚合，返回该页面需要的那份 JSON。
+/// 前端要数据：一次查库 + 聚合，返回该页面需要的那份 JSON。
+///
+/// **必须跑在工作线程上**：Tauri 2 里非 async 命令跑在主线程，查库聚合动辄几百毫秒到数秒，
+/// 主线程一堵就是窗口「未响应」（4.12.53 前每次自动刷新都会卡 7 秒）。
 #[tauri::command]
-fn page_data(page: String) -> Result<serde_json::Value, String> {
-    let file = match page.as_str() {
+async fn page_data(page: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || page_data_blocking(&page))
+        .await
+        .map_err(|e| format!("page_data 工作线程异常：{e}"))?
+}
+
+fn page_data_blocking(page: &str) -> Result<serde_json::Value, String> {
+    let file = match page {
         "category" => "piechart.html",
         "sankey" => "sankey.html",
         "analytics" => "analytics.html",
@@ -794,7 +886,7 @@ fn page_data(page: String) -> Result<serde_json::Value, String> {
     }
 
     let t0 = std::time::Instant::now();
-    let data = match page.as_str() {
+    let data = match page {
         "sankey" => payload_sankey(),
         "admin" => {
             let apps = pchabit_datad::app_categories_json(&pchabit_datad::default_db(), 7)
@@ -817,7 +909,7 @@ fn page_data(page: String) -> Result<serde_json::Value, String> {
         }),
         _ => {
             let report = payload_analytics();
-            match page.as_str() {
+            match page {
                 "category" => payload_category(&report),
                 _ => report,
             }
@@ -864,15 +956,31 @@ fn all_pages() -> serde_json::Value {
     pages
 }
 
-/// 刷新：前端点按钮时重算全部载荷。
+/// 刷新：前端点按钮时重算全部载荷（工作线程，别堵主线程）。
 #[tauri::command]
-fn pages_data() -> serde_json::Value {
-    all_pages()
+async fn pages_data() -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(all_pages)
+        .await
+        .unwrap_or_else(|e| {
+            log_line(&format!("pages_data 工作线程异常：{e}"));
+            serde_json::json!({})
+        })
 }
 
 /// 单应用详情：近 N 天 vs 前 N 天（`days <= 0` = 全部历史），含会话聚合、键鼠、硬件归属、标题 Top5、日趋势。
 #[tauri::command]
-fn app_detail(
+async fn app_detail(
+    process: String,
+    app_name: String,
+    category: String,
+    days: Option<i64>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || app_detail_blocking(process, app_name, category, days))
+        .await
+        .map_err(|e| format!("app_detail 工作线程异常：{e}"))?
+}
+
+fn app_detail_blocking(
     process: String,
     app_name: String,
     category: String,
@@ -916,8 +1024,12 @@ fn app_detail(
 
 /// 应用详情左侧列表：按时间范围统计每个进程的时长（`days <= 0` = 全部历史）。
 #[tauri::command]
-fn apps_stats(days: i64) -> Result<serde_json::Value, String> {
-    pchabit_datad::app_categories_json(&pchabit_datad::default_db(), days)
+async fn apps_stats(days: i64) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        pchabit_datad::app_categories_json(&pchabit_datad::default_db(), days)
+    })
+    .await
+    .map_err(|e| format!("apps_stats 工作线程异常：{e}"))?
 }
 
 /// 便签（只读）：WPF 负责增删改，壳只展示，避免两处分头写。
@@ -970,7 +1082,14 @@ fn web_payload(days: i64) -> serde_json::Value {
 
 /// 网页页切换时间范围：`days = 0` 全部，7 / 30 / 90 为最近 N 天。
 #[tauri::command]
-fn web_data(days: i64) -> Result<serde_json::Value, String> {
+async fn web_data(days: i64)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || web_data_impl(days))
+        .await
+        .map_err(|e| format!("web_data 工作线程异常：{e}"))?
+}
+
+fn web_data_impl(days: i64)-> Result<serde_json::Value, String> {
+
     let v = web_payload(days);
     if v["ok"].as_bool().unwrap_or(false) {
         Ok(v)
@@ -1063,7 +1182,14 @@ fn net_payload(days: i64) -> serde_json::Value {
 
 /// 前端切范围时调：`days = 0` 表示全部历史。
 #[tauri::command]
-fn net_data(days: i64) -> Result<serde_json::Value, String> {
+async fn net_data(days: i64)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || net_data_impl(days))
+        .await
+        .map_err(|e| format!("net_data 工作线程异常：{e}"))?
+}
+
+fn net_data_impl(days: i64)-> Result<serde_json::Value, String> {
+
     let v = net_payload(days);
     if v["ok"].as_bool().unwrap_or(false) {
         Ok(v)
@@ -1110,7 +1236,14 @@ fn input_payload(days: i64) -> serde_json::Value {
 
 /// 前端切范围时调：`days = 0` 表示全部历史。
 #[tauri::command]
-fn input_data(days: i64) -> Result<serde_json::Value, String> {
+async fn input_data(days: i64)-> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || input_data_impl(days))
+        .await
+        .map_err(|e| format!("input_data 工作线程异常：{e}"))?
+}
+
+fn input_data_impl(days: i64)-> Result<serde_json::Value, String> {
+
     let v = input_payload(days);
     if v["ok"].as_bool().unwrap_or(false) {
         Ok(v)
@@ -1292,7 +1425,14 @@ const SETTING_READONLY: &[&str] = &["WebDAVLastSync", "StickyNotesLastSync", "St
 /// `%LOCALAPPDATA%\PChabit\Exports\PChabit-统计-YYYYMMDD-N天.<ext>`。
 /// 区间是「今天往前 N 天」含今天，与页面上的 7/30/90 天口径一致。
 #[tauri::command]
-fn export_data(fmt: String, days: i64) -> Result<String, String> {
+async fn export_data(fmt: String, days: i64)-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || export_data_impl(fmt, days))
+        .await
+        .map_err(|e| format!("export_data 工作线程异常：{e}"))?
+}
+
+fn export_data_impl(fmt: String, days: i64)-> Result<String, String> {
+
     let db = pchabit_datad::default_db();
     let today = pchabit_datad::today_local();
     let days = days.clamp(1, 365);
@@ -1407,7 +1547,14 @@ fn export_csv(items: &[serde_json::Value]) -> String {
 /// 导出周报 Excel：把「周汇总 / 近 7 天 / 今日应用」拼成工作簿，交给 datad 的 `xlsx` 子命令写盘。
 /// 输出目录：`%LOCALAPPDATA%\PChabit\Exports\周报_YYYY-MM-DD.xlsx`。
 #[tauri::command]
-fn export_weekly() -> Result<String, String> {
+async fn export_weekly()-> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || export_weekly_impl())
+        .await
+        .map_err(|e| format!("export_weekly 工作线程异常：{e}"))?
+}
+
+fn export_weekly_impl()-> Result<String, String> {
+
     let db = pchabit_datad::default_db();
     let reports = pchabit_datad::reports_json(&db)?;
     let dash = pchabit_datad::dashboard_json(&db)?;
@@ -1822,7 +1969,7 @@ fn payload_settings() -> serde_json::Value {
 }
 
 // 壳的版本号（与 WPF 版对齐，发布时一起改）
-const VERSION: &str = "4.12.52";
+const VERSION: &str = "4.12.53";
 
 // ===== 桌面便签（WPF 的 StickyNotes 悬浮窗在 Rust 侧的替代实现）=====
 
@@ -2028,14 +2175,16 @@ fn read_theme_preset() -> (String, String) {
     (get("ThemePreset"), get("ThemeAccent"))
 }
 
+/// 注入脚本（窗口创建时才需要，故做成函数，托盘开窗时现算）。
+///
+/// **不再在注入时算全量载荷**：`all_pages()` 要查库聚合 14 页，实测 7.4 s，
+/// 而注入脚本在窗口创建前同步执行，等于每次开窗先冻 7 秒（点任何页都像「未响应」）。
+/// 现在只给版本与配色，页面要数据时按需 `page_data` 取（工作线程，不堵 UI）。
 fn inject_script() -> String {
     let (theme, accent) = read_theme_preset();
     format!(
-        "window.__PAGES__ = {};window.__VER__ = '{}';window.__THEME__ = {{theme:'{}',accent:'{}'}};",
-        all_pages(),
-        VERSION,
-        theme,
-        accent
+        "window.__PAGES__ = {{}};window.__VER__ = '{}';window.__THEME__ = {{theme:'{}',accent:'{}'}};",
+        VERSION, theme, accent
     )
 }
 
@@ -2187,7 +2336,7 @@ fn signal_existing_instance(cmd: Option<&str>) -> bool {
 
 fn main() {
     // panic = "abort"：任何线程一 panic 就是整壳退出（0xc0000409），且 release 下 stderr 是空的，
-    // 现场什么也留不下（4.12.52 在 11:57 就这么死过一次）。先挂钩子把 panic 内容/线程/位置写进日志。
+    // 现场什么也留不下（4.12.50 在 11:57 就这么死过一次）。先挂钩子把 panic 内容/线程/位置写进日志。
     {
         let default_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
@@ -2249,12 +2398,12 @@ fn main() {
     let start_page = positional.first().cloned().unwrap_or_default();
     let extra = positional.get(1).cloned().unwrap_or_default();
 
-    // 五页数据在窗口创建时一次算好，注入 window.__PAGES__：
-    // 渲染阶段不再走 IPC，避免跨 frame + 异步回调那堆坑。
-    let pages = all_pages();
+    // 4.12.53：不再在窗口创建前算全量载荷。`all_pages()` 要查库聚合 14 页（实测首算 7.4 s、
+    // 热态也要 1 s+），而这段在主线程上同步执行 = 开窗就冻住，随便点哪个页都像「未响应」。
+    // 改成注入空壳，页面加载后自己 `page_data` 单页取（工作线程）。
     let goal_hours = setting_i64("DailyUsageGoalHours", 6).clamp(0, 24);
     let inject = format!(
-        "window.__PAGES__ = {pages};window.__VER__ = '{VERSION}';window.__GOAL_HOURS__ = {goal_hours};"
+        "window.__PAGES__ = {{}};window.__VER__ = '{VERSION}';window.__GOAL_HOURS__ = {goal_hours};"
     );
 
     let app = tauri::Builder::default()
@@ -2343,7 +2492,7 @@ fn main() {
 
                 // 自检：宿主已占一条 netd 连接，这里再开一条，确认「浮窗查询」不会抢不到。
                 std::thread::sleep(std::time::Duration::from_secs(5));
-                match net_procs(30) {
+                match net_procs_impl(30) {
                     Ok(v) => {
                         let n = v
                             .get("rate")

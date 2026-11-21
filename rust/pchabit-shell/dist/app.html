@@ -305,7 +305,7 @@
     } catch (e) { /* 记日志失败不影响页面 */ }
   }
 
-  // 数据在窗口创建时由壳一次算好注入（window.__PAGES__），渲染阶段完全不走 IPC
+  // 数据由壳按页异步取（window.__PAGES__ 只作手动刷新后的缓存），渲染阶段不走同步 IPC
   function dataFor(page) { return (window.__PAGES__ || {})[page]; }
 
   // 每页自己的"喂数据 + 触发绘制"（函数由页面自身导出，壳只调用）
@@ -405,7 +405,7 @@
         b.style.cssText = 'background:#182234;border:1px solid #263349;color:#cbd5e1;' +
           'border-radius:6px;padding:3px 9px;cursor:pointer;';
         b.addEventListener('click', function () {
-          renderPie(w, window.__PAGES__.category, mode);
+          renderPie(w, d, mode);
           paint();
         });
         return b;
@@ -451,13 +451,11 @@
     frame.src = src;
   }
 
-  frame.addEventListener('load', function () {
-    syncFrameTheme();
-    var page = current;
-    if (!page) return;
+  // 数据到手后的渲染与状态条。壳不再内联全量载荷（4.12.52 及以前注入脚本时同步算 14 页，
+  // 实测 7.4 s，等于开窗先冻 7 秒、每分钟自动刷新又冻 7 秒），改为按页异步取数。
+  function applyPage(page, d) {
     var meta = document.getElementById('meta');
     try {
-      var d = dataFor(page);
       // 自测钩子：?pie=byApp 强制以"按应用"口径渲染
       var forcePie = new URLSearchParams(location.search).get('pie');
       if (page === 'category' && forcePie) frame.contentWindow.__PIE_MODE__ = forcePie;
@@ -558,11 +556,6 @@
           var cats = (d.categories || []).filter(function (c) { return c.active; }).length;
           note('wtest 重读 admin: ' + ((d.apps && d.apps.items) || []).length +
             ' 进程 / ' + cats + ' 启用分类（共 ' + (d.categories || []).length + ' 条）');
-          return window.__TAURI__.core.invoke('pages_data');
-        })
-        .then(function (p) {
-          window.__PAGES__ = p;
-          note('wtest 载荷重算完成 ' + Object.keys(p).length + ' 页');
         })
         .catch(function (e) { note('wtest 失败：' + e); });
       }
@@ -653,29 +646,49 @@
       meta.textContent = '渲染失败：' + e.message;
       note(page + ' 渲染失败：' + e.message);
     }
+  }
+
+  // 取数：先看缓存（手动刷新过就在里面），没有就按页异步请求（IPC 跑在工作线程，不堵 UI）
+  function ensureData(page) {
+    var cached = dataFor(page);
+    if (cached) { applyPage(page, cached); return; }
+    var meta = document.getElementById('meta');
+    meta.textContent = '取数中…';
+    window.__TAURI__.core.invoke('page_data', { page: page }).then(function (d) {
+      if (current !== page) return;
+      applyPage(page, d);
+    }).catch(function (e) {
+      meta.textContent = '取数失败：' + e;
+      note(page + ' 取数失败：' + e);
+    });
+  }
+
+  frame.addEventListener('load', function () {
+    syncFrameTheme();
+    var page = current;
+    if (!page) return;
+    ensureData(page);
   });
 
   document.querySelectorAll('nav button').forEach(function (b) {
     b.addEventListener('click', function () { load(b.dataset.page); });
   });
 
-  var pages = window.__PAGES__ || {};
   document.getElementById('ver').textContent = 'v' + (window.__VER__ || '—') + ' · 预览';
-  document.getElementById('foot').textContent =
-    '数据：壳内 Rust 直读 SQLite · ' + Object.keys(pages).length + ' 页已注入';
+  document.getElementById('foot').textContent = '数据：壳内 Rust 直读 SQLite · 按页取数（不预载全量）';
 
-  // 刷新：重算全部载荷后重新加载当前页（load 事件会再喂一次数据）
+  // 刷新：只重取当前页（4.12.52 前这里一次算 14 页，7.4 s + 主线程卡死）
   function refresh() {
     var meta = document.getElementById('meta');
+    var page = current;
+    if (!page) return;
     meta.textContent = '刷新中…';
-    window.__TAURI__.core.invoke('pages_data').then(function (p) {
-      window.__PAGES__ = p;
-      var pagesNow = Object.keys(p).length;
+    window.__TAURI__.core.invoke('page_data', { page: page }).then(function (d) {
+      applyPage(page, d);
       document.getElementById('foot').textContent =
-        '数据：壳内 Rust 直读 SQLite · ' + pagesNow + ' 页 · 刷新于 ' +
+        '数据：壳内 Rust 直读 SQLite · 按页取数 · 刷新于 ' +
         new Date().toLocaleTimeString('zh-CN');
-      note('refresh 完成 ' + pagesNow + ' 页');
-      if (current) frame.src = ASSET[current];
+      note('refresh 完成 ' + page);
     }).catch(function (e) {
       meta.textContent = '刷新失败：' + e;
       note('refresh 失败：' + e);
@@ -683,16 +696,19 @@
   }
   document.getElementById('refresh').addEventListener('click', refresh);
 
-  // 常驻自动刷新：60 s 重取一次载荷并按当前页重绘（写库页跳过，免得打断操作）
+  // 常驻自动刷新：60 s 只重取当前页并原地重绘（写库页与设置页跳过，免得打断操作）
+  var QUIET_PAGES = { admin: 1, notes: 1, data: 1, settings: 1 };
   function refreshLive() {
     if (!window.__TAURI__ || !current) return;
-    if (current === 'admin' || current === 'notes' || current === 'data') return;
-    window.__TAURI__.core.invoke('pages_data').then(function (p) {
-      window.__PAGES__ = p;
+    if (document.hidden) return;            // 窗口在后台就不刷，省电也省库
+    if (QUIET_PAGES[current]) return;
+    var page = current;
+    window.__TAURI__.core.invoke('page_data', { page: page }).then(function (d) {
+      if (current !== page) return;
       var w = frame.contentWindow;
-      if (!w || !dataFor) return;
-      feed(current, w, dataFor(current));
-      note(current + ' 已自动刷新（' + new Date().toTimeString().slice(0, 5) + '）');
+      if (!w) return;
+      feed(page, w, d);
+      note(page + ' 已自动刷新（' + new Date().toTimeString().slice(0, 5) + '）');
     }).catch(function (e) { note('自动刷新失败：' + e); });
   }
 
