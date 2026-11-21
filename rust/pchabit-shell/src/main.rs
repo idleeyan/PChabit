@@ -1822,7 +1822,7 @@ fn payload_settings() -> serde_json::Value {
 }
 
 // 壳的版本号（与 WPF 版对齐，发布时一起改）
-const VERSION: &str = "4.12.51";
+const VERSION: &str = "4.12.52";
 
 // ===== 桌面便签（WPF 的 StickyNotes 悬浮窗在 Rust 侧的替代实现）=====
 
@@ -2187,7 +2187,7 @@ fn signal_existing_instance(cmd: Option<&str>) -> bool {
 
 fn main() {
     // panic = "abort"：任何线程一 panic 就是整壳退出（0xc0000409），且 release 下 stderr 是空的，
-    // 现场什么也留不下（4.12.51 在 11:57 就这么死过一次）。先挂钩子把 panic 内容/线程/位置写进日志。
+    // 现场什么也留不下（4.12.52 在 11:57 就这么死过一次）。先挂钩子把 panic 内容/线程/位置写进日志。
     {
         let default_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {

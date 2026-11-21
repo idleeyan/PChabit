@@ -11,7 +11,7 @@
 | 源码目录 | `E:\SYNC\My VS\PChabit` |
 | 发布输出 | `E:\SYNC\My VS\PChabit\publish`（4 个 exe + `Assets\`） |
 | 安装运行目录 | `D:\Tool\PChabit`（计划任务「PChabit 采集宿主」跑 `Shell\PChabitShell.exe --host`） |
-| 当前版本 | **4.12.51**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
+| 当前版本 | **4.12.52**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
 | 技术栈 | **Rust**（cargo 1.9x，MSVC 链接器）+ Tauri 2 + WebView2 + rusqlite(bundled) + rust_xlsxwriter；无 .NET 依赖 |
 | 代码仓库 | `github.com/idleeyan/PChabit` |
 | 进程构成 | 生产只有两个进程：`PChabitShell.exe`（窗口+托盘+采集宿主）与 `pchabit-netd.exe`（内核采样） |
@@ -75,6 +75,8 @@
 |---|---|---|
 | 2026-11-21 | 4.12.49 | 修任务栏小窗 GPU/显存不显示：netd 守护进程缺失时小窗的 GPU 管道只首连一次、永不重连；改为每 30 拍重试并 `ensure_daemon` 自愈（手动 kill netd 实测恢复 6%/1294MB÷8192MB）；勾选后固定占位，取不到数据显示「—」 |
 | 2026-11-21 | 4.12.51 | 采集宿主改为任何模式都启动（GUI 打开也托管采集），修「壳崩后手动开 GUI 只读不采」导致 11:57→14:30 三张表断档 |
+| 2026-11-21 | 4.12.52 | 应用详情页 24 小时分布改单色浓淡（运行时取 --accent，透明度 0.12→1.0 按占比加深，格内写分钟数+图例）；修每日趋势 7 天列宽被压成 16px 导致数值粘连 |
+
 | 2026-11-21 | 4.12.50 | panic hook：panic=abort 下把 panic 文本/线程/文件行列写进 pchabit-shell.log，解决崩溃现场零线索 |
 
 | 2026-11-20 | 4.12.48 | 浮窗响应提速：点击不再等每秒 tick 消费标志（原来平均 500ms、最坏 1s），改为在 WM_LBUTTONUP 直接投递主线程 → 点击→显示 14–19 ms；显示后主动刷一次数据；日志加「点击→显示」延迟度量 |
