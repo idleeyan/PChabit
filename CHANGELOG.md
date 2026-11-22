@@ -1,5 +1,22 @@
 # 更新日志
 
+## 4.12.55
+
+### 备份：全机只留一份
+
+**背景**：`%LOCALAPPDATA%\PChabit` 下堆了 207 份备份 / 31.98 GB，其中库旁的 `Data\Backups` 155 份 / 29.78 GB 从来没人清 —— 轮转只覆盖 `BackupPath` 那一个目录；再加上每轮会生成两份近乎相同的快照（71 对 6 秒内成对文件），越攒越多。
+
+### 改动
+
+- `prune_local`：`BackupPath` 与库旁 `Backups` 两个目录**合并计算**，按 mtime 只留最新 `MaxBackupCount` 份；`pchabit_backup_*` 与 `archive_before_cleanup_*` 都算备份。
+- `cloud_backup`：直接复用当前那份快照上传，不再调 `local_backup()` 另做一份 —— 成对快照的来源就是这里。
+- 缺省收回一份：`MaxBackupCount` / `MaxCloudBackupCount` 缺省值从 5 改 1（设置页仍可改）。
+- 新增 `pchabit_datad::sync_backup_records()`：备份写入 / 轮转后同步维护 `BackupRecords`（写入当前快照、删掉指向已不存在文件的行）。此前 Rust 侧只读不写，数据管理页列的是 WPF 时代遗留的 5 条 `.zip` 记录，全部指向不存在的文件。
+
+### 实测
+
+15:00 一轮：`本地备份完成 … 194 MB` → `清理旧备份 3 份（583 MB），保留 1 份` → `云备份 已上传 pchabit_backup_20261122_150117.db`；目录只剩 1 份，`BackupRecords` 自动写成 `bk_20261122_150117`，路径存在校验通过。
+
 ## 4.12.53
 
 ### 修复：点设置页 / 任意换页时程序「未响应」

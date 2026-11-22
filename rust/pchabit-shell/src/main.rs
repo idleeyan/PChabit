@@ -750,6 +750,7 @@ async fn backup_db()-> Result<String, String> {
 fn backup_db_impl()-> Result<String, String> {
 
     let (path, size) = pchabit_datad::backup_now()?;
+    let _ = pchabit_datad::sync_backup_records(std::path::Path::new(&path), size, false);
     log_line(&format!("[壳] 手动备份：{path}（{} MB）", (size as f64 / 1048576.0).round()));
     Ok(format!("备份完成：{path}（{} MB）", (size as f64 / 1048576.0).round()))
 }
@@ -1969,7 +1970,7 @@ fn payload_settings() -> serde_json::Value {
 }
 
 // 壳的版本号（与 WPF 版对齐，发布时一起改）
-const VERSION: &str = "4.12.53";
+const VERSION: &str = "4.12.55";
 
 // ===== 桌面便签（WPF 的 StickyNotes 悬浮窗在 Rust 侧的替代实现）=====
 

@@ -203,6 +203,70 @@ pub fn backup_now() -> Result<(String, u64), String> {
     Ok((dst.to_string_lossy().to_string(), size))
 }
 
+/// 备份记录维护：把刚做的那份写进 `BackupRecords`，并清掉指向已不存在文件的行。
+///
+/// 这张表以前只有 WPF 版在写，Rust 接管后只读不写，于是「数据管理」页的备份列表
+/// 一直显示旧条目（甚至指向早就被轮转删掉的文件）。每次备份、每次轮转后都调一次。
+pub fn sync_backup_records(path: &Path, size: u64, automatic: bool) -> Result<(), String> {
+    let conn = open_write()?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let stamp = name
+        .trim_start_matches("pchabit_backup_")
+        .trim_start_matches("archive_before_cleanup_")
+        .trim_end_matches(".db")
+        .to_string();
+    let created = {
+        let secs = std::fs::metadata(path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let (y, m, d) = civil_parts(((secs + 8 * 3600) / 86_400) as i64);
+        let hh = ((secs + 8 * 3600) % 86_400) / 3600;
+        let mm = ((secs + 8 * 3600) % 3600) / 60;
+        let ss = ((secs + 8 * 3600) % 3600) % 60;
+        format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}:{ss:02}.0000000")
+    };
+    conn.execute(
+        "INSERT OR REPLACE INTO BackupRecords \
+         (Id, FilePath, CreatedAt, FileSize, RecordCount, IsAutomatic, Description) \
+         VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6)",
+        rusqlite::params![
+            format!("bk_{stamp}"),
+            path.to_string_lossy().to_string(),
+            created,
+            size as i64,
+            if automatic { 1 } else { 0 },
+            "本地快照"
+        ],
+    )
+    .map_err(|e| format!("写备份记录失败：{e}"))?;
+    // 轮转已经把文件删掉了，记录也要跟着走，别留悬空行
+    let mut stmt = conn
+        .prepare("SELECT Id, FilePath FROM BackupRecords")
+        .map_err(|e| format!("读备份记录失败：{e}"))?;
+    let queried = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(|e| format!("读备份记录失败：{e}"))?;
+    let mut rows: Vec<(String, String)> = Vec::new();
+    for row in queried {
+        if let Ok(pair) = row {
+            rows.push(pair);
+        }
+    }
+    drop(stmt);
+    for (id, fp) in rows {
+        if !Path::new(&fp).exists() {
+            let _ = conn.execute("DELETE FROM BackupRecords WHERE Id = ?1", rusqlite::params![id]);
+        }
+    }
+    Ok(())
+}
+
 /// `civil_from_days` 的年月日分量，供时间戳拼名用。
 fn civil_parts(z: i64) -> (i64, i64, i64) {
     let date = civil_from_days(z);

@@ -11,7 +11,7 @@
 | 源码目录 | `E:\SYNC\My VS\PChabit` |
 | 发布输出 | `E:\SYNC\My VS\PChabit\publish`（4 个 exe + `Assets\`） |
 | 安装运行目录 | `D:\Tool\PChabit`（计划任务「PChabit 采集宿主」跑 `Shell\PChabitShell.exe --host`） |
-| 当前版本 | **4.12.53**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
+| 当前版本 | **4.12.55**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
 | 技术栈 | **Rust**（cargo 1.9x，MSVC 链接器）+ Tauri 2 + WebView2 + rusqlite(bundled) + rust_xlsxwriter；无 .NET 依赖 |
 | 代码仓库 | `github.com/idleeyan/PChabit` |
 | 进程构成 | 生产只有两个进程：`PChabitShell.exe`（窗口+托盘+采集宿主）与 `pchabit-netd.exe`（内核采样） |
@@ -73,6 +73,8 @@
 
 | 日期 | 版本 | 关键操作与结果 |
 |---|---|---|
+| 2026-11-22 | 4.12.55 | **备份只留一份**：`prune_local` 改为 `BackupPath` + 库旁 `Data\Backups` 两个目录一起算，`pchabit_backup_*` 与 `archive_before_cleanup_*` 一起清；`cloud_backup` 改为直接上传现有快照（不再另做一份，消掉每轮成对快照）；`MaxBackupCount`/`MaxCloudBackupCount` 缺省改 1；新增 `pchabit_datad::sync_backup_records()`，`BackupRecords` 从此自动写入并清掉指向已删文件的行（此前 Rust 只读不写，数据页列的是 WPF 时代残留）。实测：15:00 一轮备份后只剩 1 份 194 MB，云上传同一份，记录自动对上 |
+| 2026-11-22 | 4.12.54 | 首次备份轮转收口（仅 prune 两目录 + 云复用快照），同日被 4.12.55 覆盖（补上记录维护） |
 | 2026-11-21 | 4.12.49 | 修任务栏小窗 GPU/显存不显示：netd 守护进程缺失时小窗的 GPU 管道只首连一次、永不重连；改为每 30 拍重试并 `ensure_daemon` 自愈（手动 kill netd 实测恢复 6%/1294MB÷8192MB）；勾选后固定占位，取不到数据显示「—」 |
 | 2026-11-21 | 4.12.51 | 采集宿主改为任何模式都启动（GUI 打开也托管采集），修「壳崩后手动开 GUI 只读不采」导致 11:57→14:30 三张表断档 |
 | 2026-11-21 | 4.12.53 | **修「点设置页程序未响应」**：根因是 Tauri 2 非 async 命令跑主线程——`inject_script()` 与主窗口注入都同步调 `all_pages()`（14 页全量载荷实测 7424.9 ms），`refreshLive()` 每 60 s 再 `pages_data` 一次，主线程被周期性堵死；改为注入空 `__PAGES__` + 页面按需 `page_data`，`pages_data`/`page_data`/`app_detail`/`apps_stats`/`web_data`/`net_data`/`input_data`/`sankey_data`/`timeline_day`/`app_icons`/`app_search`/`net_procs`/`backup_db`/`cleanup_data`/`notes_sync`/`cloud_backup_now`/`cloud_latest_info`/`cloud_restore_download`/`export_data`/`export_weekly` 全部改 `spawn_blocking`；自动刷新只取当前页且后台/写库页跳过；UIA 实测：14 页逐页切换 `IsHungAppWindow` 0 次命中，点设置 95–137 ms 渲染完成 |

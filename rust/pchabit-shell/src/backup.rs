@@ -3,9 +3,10 @@
 //! 壳里起一个低频线程（每 5 分钟醒一次）：
 //!  1. 到了间隔（`AutoBackupIntervalHours`）就做一次本地备份（`VACUUM INTO`，
 //!     由 `pchabit_datad::backup_now()` 完成），再按 `BackupPath` 复制一份；
-//!  2. 本地 `Backups` 目录只保留最新的 `MaxBackupCount` 份；
-//!  3. `WebDAVEnabled` 时把刚做的那份传到 `WebDAVUrl`，远端只留 `MaxCloudBackupCount` 份，
-//!     成功后把 `WebDAVLastSync` 写回设置。
+//!  2. 本地只保留最新的 `MaxBackupCount` 份 —— `BackupPath` 与库旁的 `Backups`
+//!     两个目录一起算，清理前归档 `archive_before_cleanup_*` 也算在内；
+//!  3. `WebDAVEnabled` 时把**当前那份**快照直接传到 `WebDAVUrl`（不再另做一份），
+//!     远端只留 `MaxCloudBackupCount` 份，成功后把 `WebDAVLastSync` 写回设置。
 
 use crate::webdav::Dav;
 use std::path::{Path, PathBuf};
@@ -39,17 +40,29 @@ fn backup_dir() -> PathBuf {
     }
 }
 
-/// 目录里最新的 N 个 `pchabit_backup_*.db`。
+/// 库旁边的备份目录（`pchabit_datad::backup_now()` 的落地位置）。
+fn db_side_dir() -> PathBuf {
+    pchabit_datad::default_db()
+        .parent()
+        .map(|p| p.join("Backups"))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// 会不会是备份文件：`pchabit_backup_*.db`（定时/手动/云）与
+/// `archive_before_cleanup_*.db`（清理前归档）都算。
+fn is_backup_name(name: &str) -> bool {
+    name.ends_with(".db")
+        && (name.starts_with("pchabit_backup_") || name.starts_with("archive_before_cleanup_"))
+}
+
+/// 目录里最新的 N 个备份文件。
 fn local_backups(dir: &Path) -> Vec<PathBuf> {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut files: Vec<(SystemTime, PathBuf)> = rd
         .filter_map(|e| e.ok())
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().to_string();
-            name.starts_with("pchabit_backup_") && name.ends_with(".db")
-        })
+        .filter(|e| is_backup_name(&e.file_name().to_string_lossy()))
         .map(|e| {
             let t = e
                 .metadata()
@@ -62,21 +75,56 @@ fn local_backups(dir: &Path) -> Vec<PathBuf> {
     files.into_iter().map(|(_, p)| p).collect()
 }
 
-/// 本地只留最新的 `keep` 份（`keep <= 0` 不删）。
+/// 两个目录里最新的那份备份（先看 `BackupPath`，再看库旁目录）。
+fn newest_local() -> Option<PathBuf> {
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    for dir in [backup_dir(), db_side_dir()] {
+        for p in local_backups(&dir) {
+            let t = std::fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+            let better = match &best {
+                Some((bt, _)) => t > *bt,
+                None => true,
+            };
+            if better {
+                best = Some((t, p));
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// 全机只留最新的 `keep` 份备份：两个目录一起算，超出的删掉。
+/// （以前只 prune `BackupPath`，库旁的 `Data\Backups` 从来没人清，攒到过 155 份 / 29.8 GB。）
 pub fn prune_local(keep: i64) -> (usize, usize) {
     if keep <= 0 {
         return (0, 0);
     }
-    let dir = backup_dir();
-    let files = local_backups(&dir);
+    let mut files: Vec<(SystemTime, PathBuf)> = Vec::new();
+    for dir in [backup_dir(), db_side_dir()] {
+        for p in local_backups(&dir) {
+            let t = std::fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+            files.push((t, p));
+        }
+    }
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    let newest = files.first().map(|(_, p)| p.clone());
     let mut removed = 0usize;
     let mut bytes = 0usize;
-    for p in files.into_iter().skip(keep as usize) {
+    for (_, p) in files.into_iter().skip(keep as usize) {
         let sz = std::fs::metadata(&p).map(|m| m.len() as usize).unwrap_or(0);
         if std::fs::remove_file(&p).is_ok() {
             removed += 1;
             bytes += sz;
         }
+    }
+    // 删掉的份要在 `BackupRecords` 里一并消失，否则数据管理页会列出打不开的条目
+    if let Some(p) = newest {
+        let sz = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+        let _ = pchabit_datad::sync_backup_records(&p, sz, true);
     }
     (removed, bytes)
 }
@@ -92,6 +140,8 @@ pub fn local_backup() -> Result<(PathBuf, u64), String> {
         let bytes = std::fs::read(&src).map_err(|e| format!("读备份失败：{e}"))?;
         std::fs::write(&dst, bytes).map_err(|e| format!("写 {} 失败：{e}", dst.display()))?;
     }
+    let kept = std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(size);
+    let _ = pchabit_datad::sync_backup_records(&dst, kept, true);
     Ok((dst, size))
 }
 
@@ -179,7 +229,12 @@ pub fn cloud_names() -> Result<Vec<String>, String> {
 /// 上传最新一份本地备份，并清理远端多余份数。返回上传的文件名。
 pub fn cloud_backup() -> Result<String, String> {
     let d = dav()?;
-    let (local, _) = local_backup()?;
+    // 直接复用当前那份快照：以前这里又调一次 local_backup()，与定时备份同周期触发，
+    // 每轮会产出两份 194 MB 的相同快照（日志里 16:19:08 / 16:19:09 那种成对文件）。
+    let local = match newest_local() {
+        Some(p) => p,
+        None => local_backup()?.0,
+    };
     let name = local
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -189,7 +244,7 @@ pub fn cloud_backup() -> Result<String, String> {
     if !(200..=299).contains(&code) {
         return Err(format!("上传返回 {code}"));
     }
-    let keep = i("MaxCloudBackupCount", 5);
+    let keep = i("MaxCloudBackupCount", 1);
     if keep > 0 {
         let names = remote_backups(&d);
         for old in names
@@ -251,7 +306,7 @@ pub fn start() {
         loop {
             let auto = b("AutoBackupEnabled", true);
             let hours = i("AutoBackupIntervalHours", 4).clamp(1, 168) as u64;
-            let keep = i("MaxBackupCount", 5);
+            let keep = i("MaxBackupCount", 1);
             let due = |last: SystemTime| {
                 SystemTime::now()
                     .duration_since(last)
@@ -284,6 +339,14 @@ pub fn start() {
                         crate::log_line(&format!("[云备份] 已上传 {name}"));
                         crate::notify("PChabit 云备份", &format!("已上传 {name}"));
                         last_cloud = SystemTime::now();
+                        // 只开云备份、关掉自动备份时，也照样按上限收口
+                        let (n, bytes) = prune_local(keep);
+                        if n > 0 {
+                            crate::log_line(&format!(
+                                "[备份] 清理旧备份 {n} 份（{} MB），保留 {keep} 份",
+                                (bytes as f64 / 1048576.0).round()
+                            ));
+                        }
                     }
                     Err(e) => {
                         crate::log_line(&format!("[云备份] 上传失败：{e}"));
