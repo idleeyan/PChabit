@@ -17,6 +17,8 @@ table.dtable { table-layout:fixed; }
 table.dtable td:first-child { min-width:0; }
 .dm { display:block; color:var(--gold-hi); overflow:hidden;
   text-overflow:ellipsis; white-space:nowrap; }
+.dmrow { display:flex; align-items:center; gap:6px; min-width:0; }
+.fav { width:14px; height:14px; border-radius:3px; flex:none; object-fit:contain; }
 .pbar { height:3px; background:var(--gold-soft); border-radius:2px; margin-top:3px; }
 .pbar i { display:block; height:3px; background:var(--gold); border-radius:2px; }
 .hours { display:grid; grid-template-columns:repeat(24,1fr); gap:2px; }
@@ -32,6 +34,7 @@ table.dtable td:first-child { min-width:0; }
 ul.recent { list-style:none; margin:0; padding:0; max-height:360px; overflow:auto; }
 ul.recent li { padding:5px 0; border-bottom:1px solid rgba(58,48,29,.7); }
 ul.recent .t1 { display:flex; gap:8px; align-items:baseline; }
+ul.recent .t1 .fav { align-self:center; }
 ul.recent .dom { color:var(--gold-hi); flex:none; }
 ul.recent .ttl { color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 ul.recent .t2 { color:var(--mute); font-size:11.5px; display:flex; gap:8px; }</style>
@@ -105,6 +108,20 @@ ul.recent .t2 { color:var(--mute); font-size:11.5px; display:flex; gap:8px; }</s
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  }
+
+  // 站点图标：扩展上报的 favicon（数据库中 3 成会话有），取不到就不占位。
+  // 图标加载失败（站点删了图标/被拦）直接隐藏，避免破图。
+  function favIcon(url) {
+    if (!url) return null;
+    var img = document.createElement('img');
+    img.className = 'fav';
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', function () { img.style.display = 'none'; });
+    return img;
   }
 
   var LEVEL = ['#1a150d', '#3d2f14', '#6b511d', '#9c7628', '#d9b45a'];
@@ -188,6 +205,9 @@ ul.recent .t2 { color:var(--mute); font-size:11.5px; display:flex; gap:8px; }</s
     domains.forEach(function (x) {
       var tr = document.createElement('tr');
       var tdDom = el('td');
+      var rowDom = el('div', 'dmrow');
+      var ic = favIcon(x.favicon);
+      if (ic) rowDom.appendChild(ic);
       var dm = el('span', 'dm', x.domain);
       dm.style.cursor = 'pointer';
       dm.title = '点击用默认浏览器打开 https://' + x.domain;
@@ -197,7 +217,8 @@ ul.recent .t2 { color:var(--mute); font-size:11.5px; display:flex; gap:8px; }</s
         window.__TAURI__.core.invoke('open_url', { url: 'https://' + x.domain })
           .catch(function (e) { dm.title = '打开失败：' + e; });
       });
-      tdDom.appendChild(dm);
+      rowDom.appendChild(dm);
+      tdDom.appendChild(rowDom);
       var bar = el('div', 'pbar');
       var fill = el('i');
       fill.style.width = Math.max(2, ((x.sharePercent || 0) / maxShare) * 100) + '%';
@@ -255,6 +276,8 @@ ul.recent .t2 { color:var(--mute); font-size:11.5px; display:flex; gap:8px; }</s
     recent.forEach(function (r) {
       var li = document.createElement('li');
       var t1 = el('div', 't1');
+      var ic = favIcon(r.favicon);
+      if (ic) t1.appendChild(ic);
       t1.appendChild(el('span', 'dom', r.domain));
       t1.appendChild(el('span', 'ttl', r.title || r.url || ''));
       var t2 = el('div', 't2');

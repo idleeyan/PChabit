@@ -8,7 +8,13 @@ thead th.r, td.r { text-align:right; }
 .wk { color:var(--gold-hi); }
 .ratio { display:inline-block; height:3px; background:var(--gold-soft); border-radius:2px;
     vertical-align:middle; margin-left:6px; }
-.ratio i { display:block; height:3px; background:#22c55e; border-radius:2px; }
+.ratio i { display:block; height:3px; background:var(--green); border-radius:2px; }
+  /* 当周行：淡强调底 + 左侧竖条。用变量而非写死的深蓝，深浅主题都能读。 */
+  tbody tr.cur, tbody tr.cur:nth-child(even) {
+    background: var(--gold-soft);
+    box-shadow: inset 3px 0 0 var(--gold);
+  }
+  tbody tr.cur td { font-weight: 600; }
 .note { color:var(--mute); font-size:11.5px; margin-top:8px; }</style>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
@@ -113,7 +119,8 @@ thead th.r, td.r { text-align:right; }
       tr.appendChild(el('td', 'r', n(w.keys)));
       tr.appendChild(el('td', 'r', n(w.clicks)));
       tr.appendChild(el('td', 'r', n(w.switches)));
-      if (i === 0) tr.style.background = '#16233a';
+      // 当周高亮交给 CSS：写死深蓝在蓝白主题下会盖住行内文字
+      if (i === 0) tr.classList.add('cur');
       tb.appendChild(tr);
     });
 

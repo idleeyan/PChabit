@@ -86,7 +86,8 @@ pub fn iso_to_local_ms(s: &str) -> Option<i64> {
     let minute = num(14, 16)?;
     let second = num(17, 19)?;
     let ms = if b.len() > 20 {
-        let frac = &s[20..];
+        // 用 get 而不是直接切片：万一上游传来含多字节字符的串，20 不在字符边界上会 panic
+        let frac = s.get(20..).unwrap_or("");
         let digits: String = frac.chars().take_while(|c| c.is_ascii_digit()).collect();
         let mut v: i64 = digits.parse().ok()?;
         while digits.len() < 3 {

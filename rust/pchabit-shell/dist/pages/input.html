@@ -145,11 +145,11 @@ thead th.r, td.r { text-align:right; }
       var col = el('div', 'col');
       var kb = el('i', 'kbar');
       kb.style.height = Math.max((ks[i] || 0) > 0 ? 2 : 1, ((ks[i] || 0) / maxV) * 56) + 'px';
-      if (!ks[i]) kb.style.background = '#182234';
+      if (!ks[i]) kb.style.background = 'var(--surface-3)';
       kb.title = i + ':00 按键 ' + n(ks[i]);
       var cb = el('i', 'cbar');
       cb.style.height = Math.max((cs[i] || 0) > 0 ? 2 : 1, ((cs[i] || 0) / maxV) * 56) + 'px';
-      if (!cs[i]) cb.style.background = '#182234';
+      if (!cs[i]) cb.style.background = 'var(--surface-3)';
       cb.title = i + ':00 点击 ' + n(cs[i]);
       col.appendChild(kb);
       col.appendChild(cb);

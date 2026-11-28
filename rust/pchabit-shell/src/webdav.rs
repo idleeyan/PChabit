@@ -239,21 +239,27 @@ fn hrefs(xml: &str) -> Vec<String> {
 }
 
 fn percent_decode(s: &str) -> String {
+    // 按字节还原后再整体按 UTF-8 解码。原来的两个问题：
+    // 1) `&s[i+1..i+3]` 是字节切片，URL 含中文时切点可能落在字符中间 → panic；
+    // 2) `out.push(v as char)` 把 %E4 当成 U+00E4，中文全乱码。
     let bytes = s.as_bytes();
-    let mut out = String::new();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v as char);
+            if let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push((h * 16 + l) as u8);
                 i += 3;
                 continue;
             }
         }
-        out.push(bytes[i] as char);
+        out.push(bytes[i]);
         i += 1;
     }
-    out
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// base64（只用得上 Standard 编码，自己写省一个依赖）。

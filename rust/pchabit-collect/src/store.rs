@@ -337,7 +337,14 @@ impl Store {
     }
 
     pub fn kb_add(&self, d: &KbDelta) -> Result<(), String> {
-        if d.total == 0 && d.repeat == 0 && d.freq.is_empty() && d.combos.is_empty() {
+        // 只有已封口的「连续输入段」时也要写：一段输入可能在相邻两次落库之间收尾，
+        // 那一轮 total 为 0，早退会把刚收口的那段丢掉。
+        if d.total == 0
+            && d.repeat == 0
+            && d.freq.is_empty()
+            && d.combos.is_empty()
+            && d.bursts.is_empty()
+        {
             return Ok(());
         }
         let date_key = d.date.as_str();

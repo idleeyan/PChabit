@@ -34,6 +34,9 @@
     box-shadow:inset 2px 0 0 var(--gold), 0 0 18px var(--gold-soft);
   }
   nav .spacer { flex:1; }
+  /* 分类管理 / 设置 / 数据管理固定在底部：与上方主导航之间留出距离（窗口再矮也保留分隔） */
+  nav .nav-bottom { display:flex; flex-direction:column; gap:3px;
+    margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
   nav .foot { font-size:11px; color:var(--mute); padding:8px; }
   nav .ver { font-size:10px; color:var(--mute); padding:0 8px 8px; letter-spacing:.04em; }
 
@@ -109,12 +112,14 @@
     <button data-page="net">网络流量</button>
     <button data-page="input">键鼠活动</button>
     <button data-page="reports">历史报告</button>
-    <button data-page="admin">分类管理</button>
     <button data-page="detail">应用详情</button>
-    <button data-page="settings">设置</button>
     <button data-page="notes">便签</button>
-    <button data-page="data">数据管理</button>
     <div class="spacer"></div>
+    <div class="nav-bottom">
+      <button data-page="admin">分类管理</button>
+      <button data-page="settings">设置</button>
+      <button data-page="data">数据管理</button>
+    </div>
     <div class="ver" id="ver"></div>
     <div class="foot" id="foot">—</div>
   </nav>
@@ -729,8 +734,9 @@
   if (new URLSearchParams(location.search).get('auto') === '1') {
     setTimeout(refresh, 2500);
   } else if (!new URLSearchParams(location.search).get('dtest')) {
-    // 常驻窗口每分钟刷新一次，数据页/管理页操作期间不打扰
-    setInterval(refreshLive, 60000);
+    // 常驻窗口每 20 s 刷新一次当前页（采集侧已改成 5 s 落库，页面跟不上就看不到新数据）；
+    // 数据页/管理页/设置页操作期间仍不打扰
+    setInterval(refreshLive, 20000);
   }
 
 </script>

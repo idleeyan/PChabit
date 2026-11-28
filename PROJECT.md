@@ -11,7 +11,7 @@
 | 源码目录 | `E:\SYNC\My VS\PChabit` |
 | 发布输出 | `E:\SYNC\My VS\PChabit\publish`（4 个 exe + `Assets\`） |
 | 安装运行目录 | `D:\Tool\PChabit`（计划任务「PChabit 采集宿主」跑 `Shell\PChabitShell.exe --host`） |
-| 当前版本 | **4.12.55**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
+| 当前版本 | **4.12.61**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
 | 技术栈 | **Rust**（cargo 1.9x，MSVC 链接器）+ Tauri 2 + WebView2 + rusqlite(bundled) + rust_xlsxwriter；无 .NET 依赖 |
 | 代码仓库 | `github.com/idleeyan/PChabit` |
 | 进程构成 | 生产只有两个进程：`PChabitShell.exe`（窗口+托盘+采集宿主）与 `pchabit-netd.exe`（内核采样） |
@@ -66,6 +66,9 @@
 | 建表只在 C# 有 | 空库缺表、查询全空 | 已搬到 `rust/pchabit-collect/src/schema.sql`（29 表）；新增表只改这一处 |
 | netd 管道并发 | 误以为只能一条连接 | netd 每连接一线程，**可并发查询**（浮窗就另开一条）；但要守「宿主内部复用一条连接」，别在采样循环里每次重连 |
 | 时间口径 | 日汇总与原始表对不上 | `--compare <已结束日期>` 对账；当天跑必然显示「已存 0」 |
+| 低层钩子回调超时 | 键鼠统计某段整块为空、日志无异常 | 回调里别做耗时操作（`OpenProcess`/文件 IO/等锁）。Windows 按 `LowLevelHooksTimeout`（默认 300 ms）超时会**静默摘钩**；已改为守护线程缓存前台进程 + 钩子自愈（系统有输入但 180 s 无回调就重装） |
+| 落库失败丢增量 | 备份时段键鼠数偏少 | `input::flush` 写失败的行留在 pending 缓冲下一轮重试，别「先 drain 再写、失败就丢」 |
+| 网页「下行」整列 0 B | 网页访问排行看不到流量 | 下行靠「扩展上报的浏览器名 → 浏览器进程映像名」映射归因，**别写死 chrome/msedge/firefox**：豆包浏览器是 `Doubao.exe`、QQ 浏览器是 `QQBrowser.exe`；认不出时退回常见集合 |
 
 ---
 
@@ -73,6 +76,10 @@
 
 | 日期 | 版本 | 关键操作与结果 |
 |---|---|---|
+| 2026-11-29 | 4.12.60 | **修偶发整壳崩溃 0xc0000409**：`pchabit-collect/src/input.rs` 的 `norm_proc` 用 `t[t.len()-4..]` 按字节切字符串判断 `.exe`，进程名含中文时切在字符中间 panic，`panic=abort` 把整个壳带崩（11-28~11-29 共 4 次，偏移固定 0x301485）。改为 `as_bytes()` 先比尾部 4 字节再切，与 datad 的 `normalize_process_name` 一致 |
+| 2026-11-24 | 4.12.58 | **左侧导航收尾**：`分类管理`/`设置`/`数据管理`从主导航挪到底部固定分组（`spacer` 撑到底 + `margin-top 14px` + `padding-top 12px` + 上边框），与上方 10 项主导航隔开一段距离，版本号/状态行仍在最底；切换逻辑按 `nav button` 统一绑定，不受影响 |
+| 2026-11-24 | 4.12.57 | **网页页下行修 0 B + 站点图标**：`web_json` 的浏览器进程白名单原本写死 `chrome/msedge/firefox`，本机豆包浏览器（`Doubao.exe`）整段不归因，排行「下行」全是 0 B；改为按查询期内实际出现的 `WebSessions.Browser` 映射到进程名（豆包→doubao、QQ→qqbrowser、360→360se/360chrome、夸克→quark、Chromium→chrome/chromium），认不出再退回常见集合。同时把 `WebSessions.Favicon` 接出来，域名排行与最近访问都带站点图标（加载失败隐藏）。实测：steambk 62.2 MB / gamer520 60.1 MB / bilibili 67.6 MB，265 条最近记录 176 条有图标 |
+| 2026-11-24 | 4.12.56 | **键鼠监控稳定/准确 + 刷新提速**：钩子回调不再查前台进程（改守护线程 150 ms 缓存），避开 `LowLevelHooksTimeout` 静默摘钩；钩子安装失败每 5 s 重试、`GetMessageW` 出错不退线程、系统有输入而两条钩子 180 s 无回调就重装（重装清按住状态）；装钩失败也保留共享状态，补装后照常落库；`flush` 写失败的行留 pending 重试；连续输入段状态跨落库窗口保留（不再被 5 s 窗口切碎），`kb_add` 不丢「只有段」的行，数据页「打字爆发」按数组长度累加；落库 15 s → 5 s、主窗口自动刷新 60 s → 20 s。实测日志每 5 s 一条「键鼠落库：N 键 / M 击」，17 个测试全过 |
 | 2026-11-22 | 4.12.55 | **备份只留一份**：`prune_local` 改为 `BackupPath` + 库旁 `Data\Backups` 两个目录一起算，`pchabit_backup_*` 与 `archive_before_cleanup_*` 一起清；`cloud_backup` 改为直接上传现有快照（不再另做一份，消掉每轮成对快照）；`MaxBackupCount`/`MaxCloudBackupCount` 缺省改 1；新增 `pchabit_datad::sync_backup_records()`，`BackupRecords` 从此自动写入并清掉指向已删文件的行（此前 Rust 只读不写，数据页列的是 WPF 时代残留）。实测：15:00 一轮备份后只剩 1 份 194 MB，云上传同一份，记录自动对上 |
 | 2026-11-22 | 4.12.54 | 首次备份轮转收口（仅 prune 两目录 + 云复用快照），同日被 4.12.55 覆盖（补上记录维护） |
 | 2026-11-21 | 4.12.49 | 修任务栏小窗 GPU/显存不显示：netd 守护进程缺失时小窗的 GPU 管道只首连一次、永不重连；改为每 30 拍重试并 `ensure_daemon` 自愈（手动 kill netd 实测恢复 6%/1294MB÷8192MB）；勾选后固定占位，取不到数据显示「—」 |

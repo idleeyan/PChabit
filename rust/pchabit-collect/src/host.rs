@@ -170,16 +170,16 @@ impl Host {
         }
         *ctx.netd.lock().unwrap() = Some(pipe);
 
-        // 键鼠钩子
+        // 键鼠钩子：安装失败也保留共享状态，钩子线程会每 5 秒重试，
+        // 一旦补装成功，落库线程照常把增量写进来（旧版失败就整轮不记录）
         let shared_input = if cfg.hooks {
             let sh = Arc::new(InputShared::new());
-            if input::start(Arc::clone(&sh)) {
+            if input::start(Arc::clone(&sh), Arc::clone(&cfg.log)) {
                 (cfg.log)("键鼠钩子：键盘 + 鼠标均安装成功".to_string());
-                Some(sh)
             } else {
-                (cfg.log)("键鼠钩子安装失败（权限或其它钩子冲突），本轮不记录键鼠".to_string());
-                None
+                (cfg.log)("键鼠钩子安装失败（权限或其它钩子冲突），将每 5 秒自动重试".to_string());
             }
+            Some(sh)
         } else {
             None
         };
@@ -800,7 +800,9 @@ fn app_loop(ctx: Arc<Ctx>) {
 fn flush_loop(ctx: Arc<Ctx>, shared: Option<Arc<InputShared>>) {
     let mut last_hour: Option<u32> = None;
     while ctx.running.load(Ordering::SeqCst) {
-        std::thread::sleep(Duration::from_secs(15));
+        // 落库间隔从 15 s 收到 5 s：键鼠增量在内存里最多只压 5 秒，页面看着更“实时”，
+        // 进程被杀时丢的增量也更少（ON CONFLICT 累加写，频率提高不会重复计）。
+        std::thread::sleep(Duration::from_secs(5));
         if !ctx.running.load(Ordering::SeqCst) {
             break;
         }

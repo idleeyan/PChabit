@@ -2801,7 +2801,12 @@ pub fn input_json(db: &Path, start: &str, end: &str) -> Result<serde_json::Value
             hour_set.insert((d, h));
             hour_slots = hour_set.len() as i64;
             if !b.trim().is_empty() && b.trim() != "[]" {
-                bursts += 1;
+                // TypingBursts 是「这一段里封口的连续输入段」数组：按数组长度累加次数。
+                // 旧口径只按「有值的行数」+1，一行里封了 5 段也只算 1 次，页面被低估。
+                match serde_json::from_str::<serde_json::Value>(&b) {
+                    Ok(serde_json::Value::Array(a)) => bursts += a.len() as i64,
+                    _ => bursts += 1,
+                }
             }
             if (0..24).contains(&h) {
                 hourly_keys[h as usize] += k;
@@ -3643,6 +3648,8 @@ struct WebRow {
     active_ticks: i64,
     category_name: String,
     clicks: i64,
+    /// 站点图标 URL（扩展上报，可能为空）
+    favicon: String,
 }
 
 impl WebRow {
@@ -3762,6 +3769,48 @@ fn resolve_web_category(
     default_web_category(&lower).to_string()
 }
 
+/// 扩展上报的浏览器名 → 该浏览器的进程映像名（小写，不含 `.exe`）。
+/// 返回 None 表示认不出（自定义名称 / Unknown），调用方退回常见浏览器集合。
+fn browser_proc_stems(name: &str) -> Option<&'static [&'static str]> {
+    let n = name.trim().to_ascii_lowercase();
+    Some(match n.as_str() {
+        "chrome" => &["chrome"],
+        // Chromium 壳浏览器的 UA 常与 Chrome 完全一致，扩展只能报 Chromium；
+        // 真实进程可能是 chrome 也可能是别的壳，两个都算上
+        "chromium" => &["chrome", "chromium"],
+        "edge" => &["msedge"],
+        "firefox" => &["firefox"],
+        "brave" => &["brave"],
+        "opera" => &["opera"],
+        "vivaldi" => &["vivaldi"],
+        // 豆包浏览器进程名是 Doubao.exe（部分版本 DBBrowser.exe）
+        "豆包浏览器" => &["doubao", "dbbrowser", "doubaobrowser"],
+        "qq浏览器" => &["qqbrowser"],
+        "360浏览器" => &["360se", "360chrome"],
+        "夸克" => &["quark", "quarkbrowser"],
+        _ => return None,
+    })
+}
+
+/// 认不出浏览器名时的兜底集合（与 `pchabit-collect` 的常用浏览器进程一致，另加壳浏览器）。
+const KNOWN_BROWSER_STEMS: [&str; 15] = [
+    "chrome",
+    "chromium",
+    "msedge",
+    "firefox",
+    "brave",
+    "opera",
+    "vivaldi",
+    "doubao",
+    "dbbrowser",
+    "doubaobrowser",
+    "qqbrowser",
+    "360se",
+    "360chrome",
+    "quark",
+    "sogouexplorer",
+];
+
 fn bytes_text(bytes: f64) -> String {
     const KB: f64 = 1024.0;
     const MB: f64 = KB * 1024.0;
@@ -3833,11 +3882,12 @@ pub fn web_json(
     let end_stamp = format!("{end_next} 00:00:00.0000000");
 
     let mut rows: Vec<WebRow> = Vec::new();
+    let mut browser_names: HashSet<String> = HashSet::new();
     {
         let mut stmt = conn
             .prepare(
                 "SELECT Domain, Title, Url, StartTime, Duration, ActiveDuration, \
-                 CategoryName, ClickCount FROM WebSessions \
+                 CategoryName, ClickCount, Browser, Favicon FROM WebSessions \
                  WHERE StartTime >= ?1 AND StartTime < ?2 ORDER BY StartTime DESC",
             )
             .map_err(|e| e.to_string())?;
@@ -3852,15 +3902,20 @@ pub fn web_json(
                     r.get::<_, Option<i64>>(5).unwrap_or(None).unwrap_or(0),
                     r.get::<_, Option<String>>(6).unwrap_or(None).unwrap_or_default(),
                     r.get::<_, Option<i64>>(7).unwrap_or(None).unwrap_or(0),
+                    r.get::<_, Option<String>>(8).unwrap_or(None).unwrap_or_default(),
+                    r.get::<_, Option<String>>(9).unwrap_or(None).unwrap_or_default(),
                 ))
             })
             .map_err(|e| e.to_string())?;
-        for (domain, title, url, start_time, dur, active, category_name, clicks) in
+        for (domain, title, url, start_time, dur, active, category_name, clicks, browser, favicon) in
             mapped.filter_map(|r| r.ok())
         {
             let Some((date, hour)) = parse_web_stamp(&start_time) else {
                 continue;
             };
+            if !browser.trim().is_empty() {
+                browser_names.insert(browser.clone());
+            }
             rows.push(WebRow {
                 domain,
                 title,
@@ -3872,6 +3927,7 @@ pub fn web_json(
                 active_ticks: active,
                 category_name,
                 clicks,
+                favicon,
             });
         }
     }
@@ -3914,6 +3970,7 @@ pub fn web_json(
         minutes: f64,
         last_visit: String,
         category: String,
+        favicon: String,
     }
     let mut domain_aggs: HashMap<String, DomainAgg> = HashMap::new();
     for r in &rows {
@@ -3924,6 +3981,7 @@ pub fn web_json(
             minutes: 0.0,
             last_visit: String::new(),
             category,
+            favicon: String::new(),
         });
         e.visits += 1;
         e.eff_seconds += r.eff_seconds();
@@ -3931,10 +3989,32 @@ pub fn web_json(
         if r.start_time > e.last_visit {
             e.last_visit = r.start_time.clone();
         }
+        // rows 按开始时间倒序：每个域名取「最近一次有图标」的那份
+        if e.favicon.is_empty() && !r.favicon.trim().is_empty() {
+            e.favicon = r.favicon.trim().to_string();
+        }
     }
 
     // ---------- 流量归因 ----------
-    // 1) 浏览器下行按 (date, hour) 汇总
+    // 浏览器下行按 (date, hour) 汇总。
+    // 扩展上报的是「浏览器名」（Chrome / 豆包浏览器 …），和进程映像名不是一回事：
+    // 豆包浏览器跑的是 `Doubao.exe`、QQ 浏览器是 `QQBrowser.exe`。
+    // 以前这里只认 chrome / msedge / firefox，豆包这类壳浏览器整段不归因，
+    // 排行里的「下行」永远是 0 B。
+    let mut browser_stems: HashSet<&'static str> = HashSet::new();
+    let mut unknown_browser = browser_names.is_empty();
+    for name in &browser_names {
+        match browser_proc_stems(name) {
+            Some(stems) => browser_stems.extend(stems.iter().copied()),
+            None => unknown_browser = true,
+        }
+    }
+    if unknown_browser {
+        // 认不出（自定义名称/Unknown）时退回常见浏览器进程集合：
+        // 宁可多算几个浏览器的流量，也别整列变成 0 B
+        browser_stems.extend(KNOWN_BROWSER_STEMS.iter().copied());
+    }
+
     let mut down_by_hour: HashMap<(String, i64), f64> = HashMap::new();
     {
         let mut stmt = conn
@@ -3958,7 +4038,7 @@ pub fn web_json(
                 continue;
             }
             let norm = normalize_process_name(&process);
-            if !matches!(norm.as_str(), "chrome" | "msedge" | "firefox") {
+            if !browser_stems.contains(norm.as_str()) {
                 continue;
             }
             *down_by_hour.entry((date, hour)).or_insert(0.0) += down as f64;
@@ -4032,6 +4112,7 @@ pub fn web_json(
                 "sharePercent": share,
                 "downBytes": down,
                 "downText": bytes_text(down),
+                "favicon": agg.favicon,
             })
         })
         .collect();
@@ -4099,6 +4180,7 @@ pub fn web_json(
                 "durationText": duration_text,
                 "category": resolve_web_category(r, &cat_map),
                 "clicks": r.clicks,
+                "favicon": r.favicon,
             })
         })
         .collect();

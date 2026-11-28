@@ -215,8 +215,10 @@ fn load_daily(conn: &Connection, start_day: &str, end_day: &str) -> Result<Vec<D
 }
 
 fn load_hardware(conn: &Connection, start: &str, end: &str) -> Result<Vec<HwSample>, String> {
-    let hw_start = format!("{}", &start[..16.min(start.len())]);
-    let hw_end = format!("{}", &end[..16.min(end.len())]);
+    // 硬件表时间戳只到分钟（"YYYY-MM-DD HH:MM"）。按字符取前 16 个，
+    // 不用字节切片：16 落在多字节字符中间会 panic。
+    let hw_start: String = start.chars().take(16).collect();
+    let hw_end: String = end.chars().take(16).collect();
 
     let mut stmt = conn
         .prepare(

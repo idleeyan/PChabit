@@ -152,7 +152,7 @@ thead th.r, td.r { text-align:right; }
     arr.forEach(function (h, i) {
       var bar = el('i');
       bar.style.height = Math.max((h || 0) > 0 ? 3 : 1, ((h || 0) / maxV) * 56) + 'px';
-      if (!h) bar.style.background = '#182234';
+      if (!h) bar.style.background = 'var(--surface-3)';
       bar.title = i + ':00 · ' + bytes(h);
       hours.appendChild(bar);
       hlbl.appendChild(el('span', null, i % 3 === 0 ? String(i) : ''));

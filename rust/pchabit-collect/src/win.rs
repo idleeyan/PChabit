@@ -95,10 +95,21 @@ pub const WM_LBUTTONDOWN: usize = 0x0201;
 pub const WM_RBUTTONDOWN: usize = 0x0204;
 pub const WM_MBUTTONDOWN: usize = 0x0207;
 pub const WM_MOUSEWHEEL: usize = 0x020A;
+pub const WM_MOUSEHWHEEL: usize = 0x020E;
+/// 自定义线程消息：让钩子线程卸掉旧钩子并重装（守护线程用）。
+pub const WM_APP_REINSTALL: u32 = 0x8000 + 1;
 
 pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 pub const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
 pub const INVALID_HANDLE_VALUE: isize = -1;
+
+/// `GetLastInputInfo` 的入参（计算系统范围「最后一次输入」距今多久）。
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+pub struct LastInputInfo {
+    pub cbSize: u32,
+    pub dwTime: u32,
+}
 
 pub type HookProc = unsafe extern "system" fn(c_int, usize, isize) -> isize;
 
@@ -145,6 +156,9 @@ extern "system" {
         overlapped: *mut c_void,
     ) -> c_int;
     pub fn CreateMutexW(sec: *mut c_void, owner: c_int, name: *const u16) -> *mut c_void;
+    pub fn GetCurrentThreadId() -> u32;
+    pub fn GetTickCount() -> u32;
+    pub fn GetLastInputInfo(info: *mut LastInputInfo) -> c_int;
 }
 
 #[repr(C)]
@@ -192,6 +206,7 @@ extern "system" {
     pub fn GetMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32) -> c_int;
     pub fn GetForegroundWindow() -> *mut c_void;
     pub fn GetWindowThreadProcessId(hwnd: *mut c_void, pid: *mut u32) -> u32;
+    pub fn PostThreadMessageW(id: u32, msg: u32, w: usize, l: isize) -> c_int;
 }
 
 #[link(name = "version")]

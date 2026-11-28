@@ -120,6 +120,7 @@ extern "system" {
     fn GetWindowRect(hwnd: HWND, rect: *mut Rect) -> i32;
     fn GetClientRect(hwnd: HWND, rect: *mut Rect) -> i32;
     fn IsWindow(hwnd: HWND) -> i32;
+    fn IsWindowVisible(hwnd: HWND) -> i32;
     fn DestroyWindow(hwnd: HWND) -> i32;
     fn InvalidateRect(hwnd: HWND, rect: *const Rect, erase: i32) -> i32;
     fn SetLayeredWindowAttributes(hwnd: HWND, key: u32, alpha: u8, flags: u32) -> i32;
@@ -136,6 +137,7 @@ extern "system" {
     fn LoadCursorW(instance: HINSTANCE, name: *const u16) -> isize;
     fn SetCursor(cursor: isize) -> isize;
     fn PostMessageW(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> i32;
+    fn FindWindowExW(parent: HWND, after: HWND, class: *const u16, name: *const u16) -> HWND;
 }
 
 #[link(name = "gdi32")]
@@ -210,9 +212,12 @@ const VALUE_DARK: u32 = 0x00F8_F8F8;
 const CLASS_NAME: &str = "PChabitTaskbarWidgetRust";
 /// IDC_ARROW 是资源 ID 32512，`LoadCursorW(NULL, ...)` 直接取系统箭头
 const ARROW_ID: *const u16 = 32512usize as *const u16;
+/// 左内边距 / 项间距 / 标签与数值间距（96 DPI 基准，按字号档位缩放）
 const PADDING: i32 = 10;
 const ITEM_GAP: i32 = 12;
 const LABEL_GAP: i32 = 3;
+/// 任务栏小窗贴在任务栏左端 / 相邻控件之间的留白（96 DPI 基准，会随 DPI 放大）
+const DOCK_GAP: i32 = 8;
 const MIN_WIDTH: i32 = 72;
 /// 字号（pt）：11/15 贴到任务栏上偏小，抬到 12/16
 const LABEL_PT: i32 = 12;
@@ -222,6 +227,17 @@ const NET_PT: i32 = 21;
 /// 网速区与 CPU/内存区之间的分隔线宽度、两侧留白
 const DIVIDER_W: i32 = 1;
 const DIVIDER_GAP: i32 = 9;
+
+/// 空间不够时依次尝试的字号档位（1.0 = 设计尺寸）。低于 0.76 已经不好认，不再往下压。
+const SCALES: [f32; 5] = [1.0, 0.92, 0.84, 0.76, 0.68];
+/// 扣分权重：隐藏一项 ≈ 损失 1 分；字号缩 10% ≈ 损失 1 分。
+/// 所以「缩 8% 字号」比「藏掉一个指标」优先，「缩 24% 字号」则不如藏一项。
+const DROP_COST: f32 = 1.0;
+const SHRINK_COST: f32 = 10.0;
+/// 上一档仍然放得下时给的优惠，避免在阈值附近反复跳字号/跳指标
+const KEEP_BONUS: f32 = 0.6;
+/// 任务栏标准高度（逻辑像素）：Win11 默认 48，用来把字号折成比例
+const TASKBAR_BASE_H: f32 = 48.0;
 
 /// 任务栏是深是浅，只能问 Windows 的个性化设置（`SystemUsesLightTheme`），
 /// 不能看应用内主题：应用深色 + 任务栏浅色时会用近白色字画在浅灰底上，糊成一片。
@@ -333,8 +349,20 @@ struct Segment {
 
 struct State {
     hwnd: HWND,
+    /// 用户勾选的全部指标（顺序即优先级，越靠后越先被裁掉）
     segments: Vec<Segment>,
+    /// 按当前可用宽度裁完以后真正要画的指标
+    shown: Vec<Segment>,
+    /// 字号/间距缩放档位（1.0 = 设计尺寸）
+    scale: f32,
     width: i32,
+    /// 小屏适配：当前可用的水平空间（物理像素）与小窗左边缘位置
+    avail: i32,
+    x: i32,
+    /// 被裁掉的指标数量（只在变化时写日志）
+    hidden: usize,
+    /// 挂载自检是否已经打过日志（只打一次）
+    logged_attach: bool,
     light: bool,
     /// 从任务栏实际背景取的色键（0 表示没取到，退回按主题写死值）。
     /// Win11 任务栏是亚克力/随壁纸变色的，写死的 #D2D2D3 很容易对不上，
@@ -386,7 +414,13 @@ pub fn start(app: tauri::AppHandle, light: bool) {
         Mutex::new(State {
             hwnd: 0,
             segments: Vec::new(),
+            shown: Vec::new(),
+            scale: 1.0,
             width: MIN_WIDTH,
+            avail: 0,
+            x: DOCK_GAP,
+            hidden: 0,
+            logged_attach: false,
             light,
             bg_key: 0,
             mouse_down: false,
@@ -555,21 +589,108 @@ unsafe fn attach() {    let hwnd = match with_state(|s| s.hwnd) {
     position();
 }
 
+/// 小窗在任务栏上能占用的一块位置：左边缘 + 可用宽度 + 任务栏高度。
+///
+/// 小屏适配的关键不是「按比例猜」，而是问任务栏自己的子窗口要边界：
+/// Win11 图标居中时，`Start` 按钮的 left 就是小窗的硬上限；图标靠左时，
+/// 改成挂到任务列表（`MSTaskSwWClass`）右侧、系统托盘（`TrayNotifyWnd`）左侧。
+struct DockSlot {
+    x: i32,
+    avail: i32,
+    tb_h: i32,
+}
+
+fn dpi_of(hwnd: HWND) -> u32 {
+    let d = unsafe { GetDpiForWindow(hwnd) };
+    if d == 0 { 96 } else { d }
+}
+
+fn dock_gap(dpi: u32) -> i32 {
+    ((DOCK_GAP as f32 * dpi as f32 / 96.0).round() as i32).max(DOCK_GAP)
+}
+
+/// 任务栏某个直接子窗口的矩形（按类名找）。找不到返回 None。
+unsafe fn child_rect(parent: HWND, class: &str) -> Option<Rect> {
+    if parent == 0 {
+        return None;
+    }
+    let h = FindWindowExW(parent, 0, w(class).as_ptr(), std::ptr::null());
+    if h == 0 {
+        return None;
+    }
+    let mut r = Rect::default();
+    if GetWindowRect(h, &mut r) == 0 || r.w() <= 0 {
+        return None;
+    }
+    Some(r)
+}
+
+unsafe fn layout_slot() -> Option<DockSlot> {
+    let tb = FindWindowW(w("Shell_TrayWnd").as_ptr(), std::ptr::null());
+    if tb == 0 {
+        return None;
+    }
+    let mut r = Rect::default();
+    if GetWindowRect(tb, &mut r) == 0 || r.w() <= 0 || r.h() <= 0 {
+        return None;
+    }
+    let dpi = dpi_of(tb);
+    let gap = dock_gap(dpi);
+    let start_left = child_rect(tb, "Start").map(|c| c.left).unwrap_or(0);
+    let list_right = child_rect(tb, "MSTaskSwWClass").map(|c| c.right).unwrap_or(0);
+    let tray_left = child_rect(tb, "TrayNotifyWnd").map(|c| c.left).unwrap_or(0);
+
+    // 图标居中 / 靠右：开始按钮左侧是整块空地，小窗贴最左
+    let (x, avail) = if start_left > r.w() / 4 {
+        (gap, start_left - gap * 2)
+    // 图标靠左：改挂到任务列表右边，托盘左边
+    } else if list_right > 0 && tray_left > list_right + MIN_WIDTH {
+        let x = list_right + gap;
+        (x, tray_left - x - gap)
+    // 结构认不出来（非 Win11 任务栏）：退回保守值，只占三分之一
+    } else {
+        (gap, r.w() / 3)
+    };
+    let avail = avail.min(r.w() - x - gap).max(MIN_WIDTH);
+    Some(DockSlot { x, avail, tb_h: r.h() })
+}
+
+/// 任务栏高度折算出的字号系数：任务栏被调矮（小屏常见）时整块按比例收，
+/// 免得 21pt 的大数字顶满整条任务栏。这里是逻辑像素口径，跟 DPI 无关。
+fn height_scale(tb_h: i32, dpi: u32) -> f32 {
+    let logical = tb_h as f32 * 96.0 / dpi.max(96) as f32;
+    (logical / TASKBAR_BASE_H).clamp(0.72, 1.10)
+}
+
 unsafe fn position() {
     let hwnd = match with_state(|s| s.hwnd) {
         Some(h) if h != 0 => h,
         _ => return,
     };
-    let mut tb = Rect::default();
-    if GetWindowRect(FindWindowW(w("Shell_TrayWnd").as_ptr(), std::ptr::null()), &mut tb) == 0 {
-        return;
+    let Some(slot) = layout_slot() else { return };
+    let width = with_state(|s| s.width).unwrap_or(MIN_WIDTH).min(slot.avail);
+    with_state(|s| {
+        s.avail = slot.avail;
+        s.x = slot.x;
+    });
+    SetWindowPos(hwnd, 0, slot.x, 0, width, slot.tb_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // 一次性自检：挂载失败时这里能直接看出来（parent 对不上 = SetParent 没成）
+    if !with_state(|s| s.logged_attach).unwrap_or(true) {
+        with_state(|s| s.logged_attach = true);
+        let tb = FindWindowW(w("Shell_TrayWnd").as_ptr(), std::ptr::null());
+        let mut rc = Rect::default();
+        GetWindowRect(hwnd, &mut rc);
+        crate::log_line(&format!(
+            "[小窗] 自检 parent=0x{:X} 期望=0x{:X} 可见={} 位置=({},{}) 尺寸={}x{}",
+            GetParent(hwnd),
+            tb,
+            IsWindowVisible(hwnd),
+            rc.left,
+            rc.top,
+            rc.w(),
+            rc.h()
+        ));
     }
-    let height = tb.h();
-    if height <= 0 {
-        return;
-    }
-    let width = with_state(|s| s.width).unwrap_or(MIN_WIDTH);
-    SetWindowPos(hwnd, 0, 8, 0, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -623,7 +744,7 @@ unsafe fn paint(hwnd: HWND) {
     let (w_, h_) = (rc.w(), rc.h());
     // 每帧都按 Windows 当前个性化设置定深浅：任务栏切主题后不必重启小窗
     let mut theme_light = system_uses_light_theme();
-    let (segments, prev_light) = match with_state(|s| (s.segments.clone(), s.light)) {
+    let (segments, prev_light, scale) = match with_state(|s| (s.shown.clone(), s.light, s.scale)) {
         Some(v) => v,
         None => {
             EndPaint(hwnd, &ps);
@@ -653,18 +774,18 @@ unsafe fn paint(hwnd: HWND) {
 
     SetBkMode(mem_dc, TRANSPARENT);
 
-    let dpi = {
-        let d = GetDpiForWindow(hwnd);
-        if d == 0 { 96 } else { d }
-    };
-    let font_label = make_font(LABEL_PT, 400, dpi);
-    let font_value = make_font(VALUE_PT, 700, dpi);
-    let font_net = make_font(NET_PT, 700, dpi);
+    let dpi = dpi_of(hwnd);
+    let (font_label, font_value, font_net) = fonts(scale, dpi);
+    // 内边距与间距跟着字号档位一起缩，否则小屏上只有字变小、留白还是老的
+    let pad = (PADDING as f32 * scale).round() as i32;
+    let gap = (ITEM_GAP as f32 * scale).round() as i32;
+    let lgap = (LABEL_GAP as f32 * scale).round() as i32;
+    let dgap = (DIVIDER_GAP as f32 * scale).round() as i32;
 
-    let mut x = PADDING;
+    let mut x = pad;
     for seg in &segments {
         // 分隔线：把网速区和 CPU/内存区分开
-        if seg.divider_before && x > PADDING {
+        if seg.divider_before && x > pad {
             let line = Rect {
                 left: x,
                 top: (h_ as f64 * 0.18) as i32,
@@ -674,7 +795,7 @@ unsafe fn paint(hwnd: HWND) {
             let divider = CreateSolidBrush(divider_color(light));
             let _ = fill_rect(mem_dc, &line, divider);
             DeleteObject(divider as HGDIOBJ);
-            x += DIVIDER_W + DIVIDER_GAP;
+            x += DIVIDER_W + dgap;
         }
 
         let label_font = if seg.value_pt >= NET_PT { font_net } else { font_label };
@@ -687,7 +808,7 @@ unsafe fn paint(hwnd: HWND) {
         GetTextExtentPoint32W(mem_dc, l.as_ptr(), (l.len() - 1) as i32, &mut sz);
         let ly = (h_ - sz.cy) / 2;
         TextOutW(mem_dc, x, ly, l.as_ptr(), (l.len() - 1) as i32);
-        x += sz.cx + LABEL_GAP;
+        x += sz.cx + lgap;
 
         // 数值
         let v = w(&seg.value);
@@ -702,7 +823,7 @@ unsafe fn paint(hwnd: HWND) {
         let adv = if slot_w > 0 { slot_w } else { sz2.cx };
         let tx = if slot_w > 0 { x + slot_w - sz2.cx } else { x };
         TextOutW(mem_dc, tx, vy, v.as_ptr(), (v.len() - 1) as i32);
-        x += adv + ITEM_GAP;
+        x += adv + gap;
     }
 
     BitBlt(hdc, 0, 0, w_, h_, mem_dc, 0, 0, SRCCOPY);
@@ -732,9 +853,11 @@ unsafe fn text_w(hdc: HDC, s: &str) -> i32 {
     sz.cx
 }
 
-unsafe fn make_font(pt: i32, weight: i32, dpi: u32) -> HFONT {    let px = -((pt as f64 * dpi as f64 / 96.0).round() as i32);
+unsafe fn make_font(pt: f32, weight: i32, dpi: u32) -> HFONT {
+    // 负高度 = 字符高度；压缩档位再小也不低于 8px，避免糊成一团
+    let px = ((pt as f64 * dpi as f64 / 96.0).round() as i32).max(8);
     CreateFontW(
-        px,
+        -px,
         0,
         0,
         0,
@@ -748,6 +871,15 @@ unsafe fn make_font(pt: i32, weight: i32, dpi: u32) -> HFONT {    let px = -((pt
         4,
         0,
         w("Microsoft YaHei UI").as_ptr(),
+    )
+}
+
+/// 当前档位下的三档字体（标签 / 数值 / 下行网速大字号）
+unsafe fn fonts(scale: f32, dpi: u32) -> (HFONT, HFONT, HFONT) {
+    (
+        make_font(LABEL_PT as f32 * scale, 400, dpi),
+        make_font(VALUE_PT as f32 * scale, 700, dpi),
+        make_font(NET_PT as f32 * scale, 700, dpi),
     )
 }
 
@@ -1035,9 +1167,16 @@ fn tick_loop() {
         if changed {
             remeasure();
         }
-        // 每 5 拍对齐一次任务栏（Explorer 重启/任务栏改高度）
+        // 每 5 拍对齐一次任务栏（Explorer 重启 / 任务栏改高度 / 换分辨率或缩放）
         if tick % 5 == 0 {
             unsafe {
+                // 可用空间变了（小屏切换缩放、任务栏图标变多）就重新选档，别等指标文本变化
+                if let Some(slot) = layout_slot() {
+                    let moved = with_state(|s| s.avail != slot.avail || s.x != slot.x).unwrap_or(false);
+                    if moved {
+                        remeasure();
+                    }
+                }
                 if let Some(h) = with_state(|s| s.hwnd) {
                     if h != 0 && IsWindow(h) == 0 {
                         attach();
@@ -1073,66 +1212,164 @@ fn rate(bytes: f64) -> String {
     }
 }
 
-/// 文本变了才重新量宽度 → 调窗口大小。
+/// 裁减顺序：越靠前的越先被裁掉。
+/// 「↓ 网速」和「CPU」是主指标，排最后；「磁盘写」这类明细最先让位。
+const DROP_ORDER: [&str; 7] = ["磁盘", "写", "读", "显存", "GPU", "内存", "↑"];
+
+/// 前 `drop` 个该被隐藏的指标下标（保持原数组顺序的排版不变，只是不画）
+fn hidden_indices(all: &[Segment], drop: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = Vec::new();
+    for want in DROP_ORDER {
+        if let Some(i) = all.iter().position(|s| s.label == want) {
+            if !order.contains(&i) {
+                order.push(i);
+            }
+        }
+    }
+    // 兜底：没列进优先级表的（比如 CPU / ↓）从后往前补，保证能一路裁到只剩一项
+    for i in (0..all.len()).rev() {
+        if !order.contains(&i) {
+            order.push(i);
+        }
+    }
+    order.truncate(all.len().saturating_sub(1));
+    order.into_iter().take(drop).collect()
+}
+
+fn keep_segments(all: &[Segment], hidden: &[usize]) -> Vec<Segment> {
+    all.iter()
+        .enumerate()
+        .filter(|(i, _)| !hidden.contains(i))
+        .map(|(_, s)| s.clone())
+        .collect()
+}
+
+/// 按给定档位量一组指标需要多宽（与 `paint` 的排版公式逐项对齐）
+unsafe fn measure_segments(hdc: HDC, segs: &[Segment], scale: f32, dpi: u32) -> i32 {
+    let (font_label, font_value, font_net) = fonts(scale, dpi);
+    let pad = (PADDING as f32 * scale).round() as i32;
+    let gap = (ITEM_GAP as f32 * scale).round() as i32;
+    let lgap = (LABEL_GAP as f32 * scale).round() as i32;
+    let dgap = (DIVIDER_GAP as f32 * scale).round() as i32;
+
+    let mut width = pad;
+    for seg in segs {
+        if seg.divider_before && width > pad {
+            width += DIVIDER_W + dgap;
+        }
+        let big = seg.value_pt >= NET_PT;
+        let label_font = if big { font_net } else { font_label };
+        let value_font = if big { font_net } else { font_value };
+        let l = w(&seg.label);
+        SelectObject(hdc, label_font);
+        let mut sz = Size::default();
+        GetTextExtentPoint32W(hdc, l.as_ptr(), (l.len() - 1) as i32, &mut sz);
+        width += sz.cx + lgap;
+
+        let v = w(&seg.value);
+        SelectObject(hdc, value_font);
+        let mut sz2 = Size::default();
+        GetTextExtentPoint32W(hdc, v.as_ptr(), (v.len() - 1) as i32, &mut sz2);
+        let sw = seg.slot_width(hdc, sz2.cx);
+        width += if sw > 0 { sw } else { sz2.cx } + gap;
+    }
+    DeleteObject(font_label as HGDIOBJ);
+    DeleteObject(font_value as HGDIOBJ);
+    DeleteObject(font_net as HGDIOBJ);
+    (width - gap + pad).max((MIN_WIDTH as f32 * scale).round() as i32)
+}
+
+/// 选档：在「放得下」的候选里挑代价最小的。
+///
+/// 代价 = 裁掉几项 × DROP_COST + 字号缩了多少 × SHRINK_COST。
+/// 优先级靠后的指标先被裁（列表本身按重要性排序），
+/// 上一拍用的档位仍在候选里放得下时给一点优惠，防止在临界宽度上反复跳。
+/// 返回 (裁掉几项, 字号档位, 宽度)。
+unsafe fn pick_layout(hdc: HDC, all: &[Segment], avail: i32, hs: f32, dpi: u32, prev: Option<(usize, f32)>) -> (usize, f32, i32) {
+    let n = all.len();
+    let max_drop = n.saturating_sub(1);
+    let mut best: Option<(f32, usize, f32, i32)> = None;
+    let mut tightest: Option<(usize, f32, i32)> = None;
+
+    for drop in 0..=max_drop {
+        let shown = keep_segments(all, &hidden_indices(all, drop));
+        for base in SCALES {
+            let scale = (base * hs).clamp(0.58, 1.15);
+            let w = measure_segments(hdc, &shown, scale, dpi);
+            // 记录最省的一档，万一全都放不下（任务栏被挤到极窄）也别画成空白
+            if tightest.map(|(_, _, w0)| w < w0).unwrap_or(true) {
+                tightest = Some((drop, scale, w));
+            }
+            if w > avail {
+                continue;
+            }
+            let mut cost = drop as f32 * DROP_COST + (1.0 - base) * SHRINK_COST;
+            if let Some((pd, ps)) = prev {
+                if pd == drop && (ps - scale).abs() < 0.02 {
+                    cost -= KEEP_BONUS;
+                }
+            }
+            if best.map(|(c, _, _, _)| cost < c).unwrap_or(true) {
+                best = Some((cost, drop, scale, w));
+            }
+        }
+    }
+    match best {
+        Some((_, drop, scale, w)) => (drop, scale, w),
+        None => tightest.unwrap_or((0, hs, MIN_WIDTH)),
+    }
+}
+
+/// 文本变了才重新量宽度 → 调窗口大小。小屏上还会在这里决定压字号还是裁指标。
 fn remeasure() {
     unsafe {
         let hwnd = match with_state(|s| s.hwnd) {
             Some(h) if h != 0 => h,
             _ => return,
         };
-        let (segments, light) = match with_state(|s| (s.segments.clone(), s.light)) {
+        let segments = match with_state(|s| s.segments.clone()) {
             Some(v) => v,
             None => return,
         };
+        if segments.is_empty() {
+            return;
+        }
+        let Some(slot) = layout_slot() else { return };
         let hdc = GetDC(hwnd);
         if hdc == 0 {
             return;
         }
-        let dpi = {
-            let d = GetDpiForWindow(hwnd);
-            if d == 0 { 96 } else { d }
-        };
-        let font_label = make_font(LABEL_PT, 400, dpi);
-        let font_value = make_font(VALUE_PT, 700, dpi);
-        let font_net = make_font(NET_PT, 700, dpi);
-
-        let mut width = PADDING;
-        for seg in &segments {
-            if seg.divider_before && width > PADDING {
-                width += DIVIDER_W + DIVIDER_GAP;
-            }
-            let big = seg.value_pt >= NET_PT;
-            let label_font = if big { font_net } else { font_label };
-            let value_font = if big { font_net } else { font_value };
-            let l = w(&seg.label);
-            let v = w(&seg.value);
-            SelectObject(hdc, label_font);
-            let mut sz = Size::default();
-            GetTextExtentPoint32W(hdc, l.as_ptr(), (l.len() - 1) as i32, &mut sz);
-            width += sz.cx + LABEL_GAP;
-            SelectObject(hdc, value_font);
-            let mut sz2 = Size::default();
-            GetTextExtentPoint32W(hdc, v.as_ptr(), (v.len() - 1) as i32, &mut sz2);
-            let adv = {
-                let sw = seg.slot_width(hdc, sz2.cx);
-                if sw > 0 { sw } else { sz2.cx }
-            };
-            width += adv + ITEM_GAP;
-        }
-        width = (width - ITEM_GAP + PADDING).max(MIN_WIDTH);
-
+        let dpi = dpi_of(hwnd);
+        let hs = height_scale(slot.tb_h, dpi);
+        let prev = with_state(|s| (s.hidden, s.scale));
+        let (drop, scale, width) = pick_layout(hdc, &segments, slot.avail, hs, dpi, prev);
         ReleaseDC(hwnd, hdc);
-        DeleteObject(font_label as HGDIOBJ);
-        DeleteObject(font_value as HGDIOBJ);
-        DeleteObject(font_net as HGDIOBJ);
 
-        let prev_w = with_state(|s| s.width).unwrap_or(0);
-        with_state(|s| s.width = width);
-        if prev_w != width {
+        let hidden = hidden_indices(&segments, drop);
+        let shown = keep_segments(&segments, &hidden);
+        let (prev_w, prev_scale, prev_drop) = with_state(|s| (s.width, s.scale, s.hidden)).unwrap_or((0, 1.0, 0));
+        with_state(|s| {
+            s.shown = shown;
+            s.width = width;
+            s.scale = scale;
+            s.hidden = drop;
+            s.avail = slot.avail;
+            s.x = slot.x;
+        });
+
+        if prev_drop != drop || (prev_scale - scale).abs() > 0.01 {
+            let cut: Vec<String> = hidden.iter().map(|&i| segments[i].label.clone()).collect();
+            crate::log_line(&format!(
+                "[小窗] 可用 {avail}px，裁 {} 项{}，字号 {:.2}×，宽度 {prev_w} → {width}",
+                drop,
+                if cut.is_empty() { String::new() } else { format!("（{}）", cut.join("·")) },
+                scale,
+                avail = slot.avail
+            ));
+        } else if prev_w != width {
             crate::log_line(&format!("[小窗] 宽度 {prev_w} → {width}"));
         }
         position();
         InvalidateRect(hwnd, std::ptr::null(), 0);
-        let _ = light;
     }
 }
