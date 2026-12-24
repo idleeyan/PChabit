@@ -105,6 +105,22 @@ tr:hover td { background:var(--surface); }
   }
   var MSG = null;
 
+  // 应用图标节点：有图用 <img>，没图用首字母占位
+  function iconNode(a) {
+    var url = ICONS[a.processName];
+    if (url) {
+      var im = document.createElement('img');
+      im.className = 'ico';
+      im.src = url;
+      im.alt = '';
+      return im;
+    }
+    var ph = document.createElement('span');
+    ph.className = 'ico ph';
+    ph.textContent = String(a.appName || a.processName || '?').trim().charAt(0).toUpperCase();
+    return ph;
+  }
+
   function fmtMins(v) {
     var m = Math.round(v || 0);
     if (m < 60) return m + ' 分';
@@ -160,7 +176,9 @@ tr:hover td { background:var(--surface); }
       list.forEach(function (a) {
         var tr = document.createElement('tr');
         var td1 = document.createElement('td');
-        td1.textContent = a.appName || a.processName;
+        td1.className = 'appcell';
+        td1.appendChild(iconNode(a));
+        td1.appendChild(document.createTextNode(a.appName || a.processName));
         var td2 = document.createElement('td');
         td2.className = 'proc';
         td2.textContent = a.processName;
@@ -253,19 +271,7 @@ tr:hover td { background:var(--surface); }
       var tr = document.createElement('tr');
       var td1 = document.createElement('td');
       td1.className = 'appcell';
-      var url = ICONS[a.processName];
-      if (url) {
-        var im = document.createElement('img');
-        im.className = 'ico';
-        im.src = url;
-        im.alt = '';
-        td1.appendChild(im);
-      } else {
-        var ph = document.createElement('span');
-        ph.className = 'ico ph';
-        ph.textContent = String(a.appName || a.processName || '?').trim().charAt(0).toUpperCase();
-        td1.appendChild(ph);
-      }
+      td1.appendChild(iconNode(a));
       var tx = document.createElement('div');
       tx.className = 'tx';
       tx.appendChild(document.createTextNode(a.appName || a.processName));

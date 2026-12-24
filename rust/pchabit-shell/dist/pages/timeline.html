@@ -25,12 +25,15 @@
     border-bottom:1px solid #16223a; }
 .names .n b { color:var(--text); font-weight:500; }
 .names .n i { font-style:normal; color:var(--mute); font-size:11.5px; }
+.names .n .ico { width:14px; height:14px; margin-right:4px; vertical-align:-2px; }
+.names .n .ico.ph { font-size:9.5px; }
 .vline { position:absolute; top:18px; bottom:0; width:1px; background:#1a2740; }
 .now { position:absolute; top:18px; bottom:0; width:1px; background:var(--amber); opacity:.7; }
 .legend { margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--dim); }
 .legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }</style>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 </head>
 <body>
 <header>
@@ -68,9 +71,11 @@
   }
 
   var MAX_LANES = 22;
+  var LAST_TL = null;
 
   // 返回渲染摘要字符串（壳里只认字符串，别回传对象）
   function renderTimeline(d) {
+    LAST_TL = d;
     if (!d || d.ok === false) {
       document.getElementById('day').textContent = '读取失败：' + ((d && d.error) || '未知错误');
       return 'error';
@@ -145,6 +150,7 @@
     names.innerHTML = '';
     lanes.forEach(function (a) {
       var n = document.createElement('div'); n.className = 'n';
+      if (a.processName) PCIcons.add(n, a.processName, a.name);
       var b = document.createElement('b');
       b.textContent = a.name.length > 14 ? a.name.slice(0, 14) + '…' : a.name;
       n.appendChild(b);
@@ -210,6 +216,13 @@
       var t = document.createElement('span'); t.textContent = c;
       e.appendChild(t);
       legend.appendChild(e);
+    });
+
+    var procs = apps.map(function (a) { return a.processName; }).filter(Boolean);
+    PCIcons.load(procs, function () {
+      if (LAST_TL) {
+        try { renderTimeline(LAST_TL); } catch (e) { }
+      }
     });
 
     return apps.length + ' 应用 / ' + segs.length + ' 块 / ' + fmtMins(d.totalMinutes);

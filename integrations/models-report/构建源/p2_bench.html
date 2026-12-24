@@ -1,0 +1,161 @@
+<h2><span class="no">2</span> 图片编辑能力矩阵（15 项）<span class="sub">v3 新增 4 项细粒度能力</span></h2>
+<div class="card">
+<p style="font-size:13px;color:var(--sub);margin-bottom:8px">逐项打标 —— <span class="t-best tag">✓ 原生支持</span> <span class="t-warn tag">部分 / 有前提</span> <span class="t-bad tag">✗ 不支持</span> <span class="t-gray tag">— 未查到</span> <span class="tag t-new">NEW v3 新增行</span></p>
+<div class="tbl"><table>
+<thead><tr><th style="width:160px">能力项</th><th class="hl hl-klein">FLUX 3 Klein</th><th class="hl-qwen">Qwen-Image 2.1</th><th class="hl-fibo">Fibo 2.0</th><th class="hl-krea">Krea 2</th><th class="hl-moss">MOSS-Image</th></tr></thead>
+<tbody>
+<tr><td class="col0">文生图</td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓ 强</span></td></tr>
+<tr><td class="col0">指令编辑（一句话改图）</td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-bad tag">✗</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span><br><span class="score-sub">仅单参考设计编辑</span></td></tr>
+<tr><td class="col0">局部 / 涂抹编辑</td><td><span class="t-warn tag">部分</span><br><span class="score-sub">bbox 0–1000 网格引导，非硬 mask</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">圈选/涂鸦/独立 mask</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">真 mask 重生成</span></td><td><span class="t-bad tag">✗</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-bad tag">✗</span></td></tr>
+<tr><td class="col0">多参考图合成</td><td><span class="t-best tag">✓ ≤10</span></td><td><span class="t-best tag">✓ ≤10</span></td><td><span class="t-best tag">✓ ≤4</span></td><td><span class="t-warn tag">部分</span><br><span class="score-sub">社区补丁</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-bad tag">✗</span></td></tr>
+<tr><td class="col0">文字渲染</td><td><span class="t-warn tag">部分</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓✓ 最强</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓✓ 最强档</span></td></tr>
+<tr><td class="col0">文字编辑（改图内已有文字）<span class="tag t-new">NEW</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">官方：可写入并修改图内文字</span></td><td><span class="t-warn tag">部分</span><br><span class="score-sub">长标注易乱码，需 CFG 4~5</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">官方示例含图内文字重排</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">中英双语长文渲染</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span><br><span class="score-sub">重排/重生成，非像素擦改</span></td></tr>
+<tr><td class="col0">透明图 RGBA</td><td><span class="t-gray tag">—</span></td><td><span class="t-best tag">✓ 原生</span><br><span class="score-sub">4 通道 VAE 直出 alpha</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-gray tag">—</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓ 原生</span></td></tr>
+<tr><td class="col0">扩图 outpainting</td><td><span class="t-gray tag">—</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">Bria Expand 节点</span></td><td><span class="t-warn tag">社区 demo</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-bad tag">✗</span></td></tr>
+<tr><td class="col0">风格参考 / 迁移</td><td><span class="t-best tag">✓</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">Inspire 模式</span></td><td><span class="t-best tag">✓ 招牌</span><br><span class="score-sub">9 款官方 LoRA</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span><br><span class="score-sub">单参考，无风格 LoRA</span></td></tr>
+<tr><td class="col0">身份保持</td><td><span class="t-warn tag">部分</span></td><td><span class="t-best tag">✓ 强项</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-bad tag">✗</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span></td></tr>
+<tr><td class="col0">结构化 / 布局控制 <span class="tag t-new">NEW</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">BBox 0–1000 网格</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">VGL JSON 可版本化</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-best tag">✓✓</span><br><span class="score-sub">JSON Layout，mIoU 0.88</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓</span><br><span class="score-sub">按段落描述版式</span></td></tr>
+<tr><td class="col0">参数化迭代（可 diff 复现）<span class="tag t-new">NEW</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-warn tag">部分</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">返回 structured_prompt JSON</span></td><td><span class="t-gray tag">—</span></td><td><span class="t-best tag">✓</span><br><span class="score-sub">Layout JSON 重生成</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span></td></tr>
+<tr><td class="col0">负向提示词 <span class="tag t-new">NEW</span></td><td><span class="t-warn tag">部分</span><br><span class="score-sub">Distilled 版 CFG1</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-warn tag">部分</span><br><span class="score-sub">Turbo 版无效</span></td><td><span class="t-bad tag">✗</span><br><span class="score-sub">Turbo CFG≈0，需负向补丁</span></td><td><span class="t-best tag">✓</span></td><td style="background:#fbf9ff"><span class="t-warn tag">部分</span><br><span class="score-sub">CFG 1.0 影响有限</span></td></tr>
+<tr><td class="col0">开源权重</td><td><span class="t-best tag">✓ gated</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓ gated</span></td><td><span class="t-best tag">✓ gated</span></td><td><span class="t-best tag">✓ 全开源</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓ MIT</span></td></tr>
+<tr><td class="col0">本地 ComfyUI 原生</td><td><span class="t-best tag">✓ 首日原生</span></td><td><span class="t-best tag">✓ 原生+5 模板</span></td><td><span class="t-best tag">✓ 需开发版</span></td><td><span class="t-best tag">✓ 原生</span></td><td><span class="t-warn tag">插件</span></td><td style="background:#fbf9ff"><span class="t-best tag">✓ 模板</span></td></tr>
+</tbody></table></div>
+<p class="note"><b>PUP 依赖提醒（Klein 特有）：</b>官方为 Klein 配了独立的 9B 级提示上采样器（PUP，文件 18.8GB，一方称常驻需约 28GB 显存）。短提示不先过 PUP 会明显掉质量，这意味着 8GB 卡用户必须「关掉 PUP + 自己写长描述」，这是本地落地里最实际的摩擦点。</p>
+<p class="note"><b>Ming-Image 0.2（v5 增补）：</b>设计向 6B，文字渲染与 RGBA 是强项，但<b>没有 mask / 多参考 / 扩图</b>，「指令编辑」仅指单张参考图的设计改版；其详细规格、AA 1095 评分与本地文件见第 8 章。</p>
+</div>
+
+<h2><span class="no">3</span> Benchmark 考试分数对比（全量快照）</h2>
+<div class="card">
+<p style="font-size:13px;color:var(--sub)">分数口径分四类：<span class="t-info tag">第三方盲测</span>（可横向比较，可信度高）／<span class="t-warn tag">厂商自评</span>（口径自定）／<span class="t-bad tag">自建自评</span>（未被第三方复现）／<span class="t-gray tag">媒体转引</span>。5 分左右 Elo 差距在统计上不显著——<b>本页所有 Elo 均附 95% 置信区间，请以区间是否重叠为判断依据</b>。</p>
+</div>
+
+<div class="grid2">
+<div class="chart-box"><h4>图 3-1　AA 文生图榜（AA-Image-T2I v2.1）开放权重三强微观对比</h4>
+<div class="csub">三者置信区间完全重叠：1043±12 / 1042±12 / 1039±12 —— 「第一名」在统计意义上等于并列</div>
+<div id="ch-open-t2i" class="chart" style="height:320px"></div></div>
+<div class="chart-box"><h4>图 3-2　Elo 与 95% 置信区间（误差棒）</h4>
+<div class="csub">误差棒重叠 = 差距不具统计显著性；灰色带为三强的共同区间</div>
+<div id="ch-errbar" class="chart" style="height:320px"></div></div>
+</div>
+
+<h3>3.1　AA 图片编辑榜（AA-Image-Editing v2.1）· 抓取于 2026-10-25</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:52px">名次</th><th style="width:250px">模型</th><th style="width:130px">Elo（95% CI）</th><th style="width:88px">样本</th><th style="width:88px">发布</th><th style="width:110px">API 价格</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td><span class="rank-badge">1</span></td><td>GPT Image 2.5 Sunburst (max)</td><td class="score-cell">1199 <span class="score-sub">±11</span></td><td>18,250</td><td>Sep 2026</td><td>$210.7 /1k</td><td>闭源天花板</td></tr>
+<tr><td><span class="rank-badge">2</span></td><td>GPT Image 2.5 Flare (max)</td><td class="score-cell">1182 <span class="score-sub">±11</span></td><td>19,136</td><td>Sep 2026</td><td>$210.7 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">3</span></td><td>MAI-Image-2.6</td><td class="score-cell">1151 <span class="score-sub">±12</span></td><td>16,644</td><td>Aug 2026</td><td>$38.9 /1k</td><td>微软闭源</td></tr>
+<tr><td><span class="rank-badge">4</span></td><td>Krea 3 (Ultra) <span class="tag t-new">新</span></td><td class="score-cell">1151 <span class="score-sub">±14</span></td><td>5,505</td><td>Oct 2026</td><td>$270.0 /1k</td><td>Krea 3 代已具备编辑能力</td></tr>
+<tr><td><span class="rank-badge">5</span></td><td>Nano Banana 2.1</td><td class="score-cell">1151 <span class="score-sub">±13</span></td><td>6,868</td><td>Oct 2026</td><td>$33.6 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">6</span></td><td>MAI-Image-2.6-Flash</td><td class="score-cell">1144 <span class="score-sub">±13</span></td><td>10,753</td><td>Sep 2026</td><td>$19.5 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">7</span></td><td>GPT Image 2 (high)</td><td class="score-cell">1136 <span class="score-sub">±13</span></td><td>14,570</td><td>Apr 2026</td><td>$211.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">8</span></td><td>Seedream 5.0 Pro</td><td class="score-cell">1131 <span class="score-sub">±13</span></td><td>13,380</td><td>Jul 2026</td><td>$90.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">9</span></td><td>Muse Image</td><td class="score-cell">1129 <span class="score-sub">±12</span></td><td>13,358</td><td>Jul 2026</td><td>$10.0 /1k</td><td>Meta，编辑榜性价比之王</td></tr>
+<tr><td><span class="rank-badge">10</span></td><td>MAI-Image-2.5</td><td class="score-cell">1127 <span class="score-sub">±13</span></td><td>13,545</td><td>Jun 2026</td><td>$48.1 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">11</span></td><td>Krea 3 (Fast) <span class="tag t-new">新</span></td><td class="score-cell">1126 <span class="score-sub">±14</span></td><td>5,203</td><td>Oct 2026</td><td>$70.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">12</span></td><td>Nano Banana 2</td><td class="score-cell">1123 <span class="score-sub">±12</span></td><td>16,658</td><td>Feb 2026</td><td>$67.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">13</span></td><td>MAI-Image-2.5-Pro</td><td class="score-cell">1123 <span class="score-sub">±12</span></td><td>15,654</td><td>Jul 2026</td><td>$108.5 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">14</span></td><td>FLUX 3 Image <span class="tag t-new">新</span></td><td class="score-cell">1122 <span class="score-sub">±14</span></td><td>4,900</td><td>Oct 2026</td><td>$48.0 /1k</td><td>Klein 的「大杯」同门，闭源 API</td></tr>
+<tr><td><span class="rank-badge">15</span></td><td>GPT Image 1.5 (high)</td><td class="score-cell">1119 <span class="score-sub">±13</span></td><td>13,507</td><td>Dec 2025</td><td>$133.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">16</span></td><td>Grok Imagine Image 2.0</td><td class="score-cell">1117 <span class="score-sub">±13</span></td><td>8,692</td><td>Aug 2026</td><td>$60.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">17</span></td><td>Nano Banana Pro</td><td class="score-cell">1108 <span class="score-sub">±12</span></td><td>15,558</td><td>Nov 2025</td><td>$134.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">18</span></td><td>grok-imagine-image-quality</td><td class="score-cell">1095 <span class="score-sub">±12</span></td><td>8,787</td><td>May 2026</td><td>$50.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">19</span></td><td>HunyuanImage 3.5 (Preview)</td><td class="score-cell">1093 <span class="score-sub">±13</span></td><td>6,405</td><td>Sep 2026</td><td>$24.0 /1k</td><td>腾讯，预览版走 API</td></tr>
+<tr><td><span class="rank-badge">20</span></td><td>Qwen-Image-3.0-Pro</td><td class="score-cell">1091 <span class="score-sub">±13</span></td><td>13,533</td><td>Jul 2026</td><td>$40.0 /1k</td><td>Qwen 三代 Pro（API 版）</td></tr>
+<tr><td><span class="rank-badge">21</span></td><td>MAI-Image-2.5-Flash</td><td class="score-cell">1091 <span class="score-sub">±13</span></td><td>13,364</td><td>Jun 2026</td><td>$20.0 /1k</td><td>闭源</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">22</span></td><td><b>Fibo 2.0</b> <span class="tag t-best">五款最前</span></td><td class="score-cell">1088 <span class="score-sub">±14</span></td><td>5,009</td><td>Oct 2026</td><td>$32.0 /1k</td><td>开放权重模型中的最前位</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">23</span></td><td><b>Qwen-Image 2.1</b></td><td class="score-cell">1081 <span class="score-sub">±13</span></td><td>6,409</td><td>Sep 2026</td><td>无 API</td><td>与前代 10-20 快照 1083 基本持平</td></tr>
+<tr><td><span class="rank-badge">24</span></td><td>Luma UNI 1 Max</td><td class="score-cell">1079 <span class="score-sub">±13</span></td><td>6,473</td><td>May 2026</td><td>$100.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">25</span></td><td>grok-imagine-image</td><td class="score-cell">1073 <span class="score-sub">±13</span></td><td>6,100</td><td>Jan 2026</td><td>$20.0 /1k</td><td>闭源</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">26</span></td><td><b>FLUX 3 Image Klein</b></td><td class="score-cell">1072 <span class="score-sub">±14</span></td><td>4,904</td><td>Oct 2026</td><td><b>$9.0 /1k</b></td><td>发布 9 天即上榜；价格全场最低档</td></tr>
+<tr><td><span class="rank-badge">27</span></td><td>Ideogram 4.5 (High)</td><td class="score-cell">1070 <span class="score-sub">±15</span></td><td>3,325</td><td>Sep 2026</td><td>$220.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">28</span></td><td>Qwen-Image-2.1-Pro <span class="tag t-new">新</span></td><td class="score-cell">1069 <span class="score-sub">±13</span></td><td>5,382</td><td>Oct 2026</td><td>$35.3 /1k</td><td>2.1 的 API 版</td></tr>
+<tr><td><span class="rank-badge">29</span></td><td>Qwen-Image-3.0</td><td class="score-cell">1068 <span class="score-sub">±13</span></td><td>8,072</td><td>Jul 2026</td><td>$30.0 /1k</td><td>Qwen 三代开源版</td></tr>
+<tr><td><span class="rank-badge">30</span></td><td>Qwen-Image-2.1-Turbo <span class="tag t-new">新</span></td><td class="score-cell">1064 <span class="score-sub">±14</span></td><td>5,023</td><td>Oct 2026</td><td>$16.0 /1k</td><td>2.1 的加速版</td></tr>
+<tr><td><span class="rank-badge">31</span></td><td>HunyuanImage 3.0 Instruct</td><td class="score-cell">1063 <span class="score-sub">±13</span></td><td>6,123</td><td>Jan 2026</td><td>无 API</td><td>开放权重基线</td></tr>
+<tr><td colspan="7" style="background:#f8fafd;color:var(--sub);font-size:12px">…第 32–76 名（Seedream 5.0 Lite 1062 / Qwen Image 2.0 Pro 1058 / Wan 2.7 Pro 1050 / FLUX.2 [klein] 9B 1015 / FLUX.2 [klein] 4B 938 / FIBO 一代 915 / FIBO Edit 915 / Step1X-Edit 601 等）不逐一列出，完整 76 条见数据附录。</td></tr>
+</tbody></table></div>
+<p class="note"><b>关键观察：</b>① 编辑榜前 21 名全部是闭源或 API-only 模型，<b>Fibo 2.0（1088）是开放权重阵营的最高位</b>，其后依次 Qwen-Image 2.1（1081）、FLUX 3 Klein（1072）；② Fibo 与 Klein 的区间为 1074–1102 / 1058–1086，<b>不重叠</b>，说明 Fibo 的编辑优势在 4 分以上差距时具备统计意义（Klein 需追上约 16 分）；③ Qwen 与 Fibo 区间重叠（1068–1094 vs 1074–1102），「谁强」不能只看点估计；④ 与 v2 载录的 10-20 快照相比，Fibo 1087→1088、Qwen 1083→1081，属榜单自然漂移（对打样本持续累积）。</p>
+</div>
+
+<h3>3.2　AA 文生图榜（AA-Image-T2I v2.1）· 抓取于 2026-10-25</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:52px">名次</th><th style="width:250px">模型</th><th style="width:130px">Elo（95% CI）</th><th style="width:88px">样本</th><th style="width:88px">发布</th><th style="width:110px">API 价格</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td><span class="rank-badge">1</span></td><td>GPT Image 2.5 Sunburst (max)</td><td class="score-cell">1222 <span class="score-sub">±10</span></td><td>13,014</td><td>Sep 2026</td><td>$210.7 /1k</td><td>全场天花板</td></tr>
+<tr><td><span class="rank-badge">2</span></td><td>GPT Image 2.5 Flare (max)</td><td class="score-cell">1207 <span class="score-sub">±9</span></td><td>12,364</td><td>Sep 2026</td><td>$210.7 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">3</span></td><td>GPT Image 2 (high)</td><td class="score-cell">1186 <span class="score-sub">±11</span></td><td>12,835</td><td>Apr 2026</td><td>$211.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">4</span></td><td>Nano Banana 2.1</td><td class="score-cell">1176 <span class="score-sub">±12</span></td><td>6,210</td><td>Oct 2026</td><td>$33.6 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">5</span></td><td>MAI-Image-2.6</td><td class="score-cell">1166 <span class="score-sub">±12</span></td><td>8,342</td><td>Aug 2026</td><td>$38.9 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">6</span></td><td>Grok Imagine Image 2.0</td><td class="score-cell">1166 <span class="score-sub">±12</span></td><td>7,481</td><td>Aug 2026</td><td>$60.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">7</span></td><td>Nano Banana 2</td><td class="score-cell">1140 <span class="score-sub">±10</span></td><td>16,075</td><td>Feb 2026</td><td>$67.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">8</span></td><td>Muse Image</td><td class="score-cell">1127 <span class="score-sub">±11</span></td><td>8,479</td><td>Jul 2026</td><td><b>$10.0 /1k</b></td><td>闭源中的性价比标杆</td></tr>
+<tr><td><span class="rank-badge">9</span></td><td>GPT Image 1.5 (high)</td><td class="score-cell">1123 <span class="score-sub">±11</span></td><td>12,830</td><td>Dec 2025</td><td>$133.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">10</span></td><td>MAI-Image-2.6-Flash</td><td class="score-cell">1119 <span class="score-sub">±12</span></td><td>5,482</td><td>Sep 2026</td><td>$19.5 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">11</span></td><td>Nano Banana Pro</td><td class="score-cell">1118 <span class="score-sub">±10</span></td><td>15,174</td><td>Nov 2025</td><td>$134.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">12</span></td><td>MAI-Image-2.5</td><td class="score-cell">1118 <span class="score-sub">±11</span></td><td>13,789</td><td>Jun 2026</td><td>$48.1 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">13</span></td><td>FLUX 3 Image <span class="tag t-new">新</span></td><td class="score-cell">1117 <span class="score-sub">±12</span></td><td>6,115</td><td>Oct 2026</td><td>$48.0 /1k</td><td>BFL 大杯，闭源 API</td></tr>
+<tr><td><span class="rank-badge">14</span></td><td>MAI-Image-2.5-Pro</td><td class="score-cell">1114 <span class="score-sub">±10</span></td><td>12,200</td><td>Jul 2026</td><td>$108.5 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">15</span></td><td>Nano Banana 2 Lite</td><td class="score-cell">1107 <span class="score-sub">±10</span></td><td>15,080</td><td>Jun 2026</td><td>$33.6 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">16</span></td><td>Seedream 5.0 Pro</td><td class="score-cell">1100 <span class="score-sub">±11</span></td><td>11,633</td><td>Jul 2026</td><td>$90.0 /1k</td><td>闭源</td></tr>
+<tr><td><span class="rank-badge">17</span></td><td>Qwen-Image-3.0-Pro</td><td class="score-cell">1095 <span class="score-sub">±12</span></td><td>6,332</td><td>Jul 2026</td><td>$40.0 /1k</td><td>Qwen 三代 Pro</td></tr>
+<tr><td><span class="rank-badge">18</span></td><td>Qwen-Image-3.0</td><td class="score-cell">1070 <span class="score-sub">±12</span></td><td>6,090</td><td>Jul 2026</td><td>$30.0 /1k</td><td>Qwen 三代开源版</td></tr>
+<tr><td><span class="rank-badge">19</span></td><td>Qwen-Image-2.1-Pro <span class="tag t-new">新</span></td><td class="score-cell">1056 <span class="score-sub">±12</span></td><td>4,970</td><td>Oct 2026</td><td>$35.3 /1k</td><td>2.1 的 API 版</td></tr>
+<tr><td><span class="rank-badge">20</span></td><td>grok-imagine-image-quality</td><td class="score-cell">1049 <span class="score-sub">±9</span></td><td>16,728</td><td>May 2026</td><td>$50.0 /1k</td><td>闭源</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">21</span></td><td><b>FLUX 3 Image Klein</b> <span class="tag t-best">开放权重第 1</span></td><td class="score-cell">1043 <span class="score-sub">±12</span></td><td>5,184</td><td>Oct 2026</td><td class="hl"><b>$9.0 /1k</b></td><td>AA 官方 FAQ 原文确认其为开放权重第一</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">22</span></td><td><b>Qwen-Image 2.1</b></td><td class="score-cell">1042 <span class="score-sub">±12</span></td><td>5,712</td><td>Sep 2026</td><td>无 API</td><td>v2 时代的第一名，现居开放权重第 2</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">23</span></td><td><b>Fibo 2.0</b></td><td class="score-cell">1039 <span class="score-sub">±12</span></td><td>5,113</td><td>Oct 2026</td><td>$32.0 /1k</td><td>开放权重第 3（AA FAQ 明确列出）</td></tr>
+<tr style="background:#fffbe8"><td><span class="rank-badge own">24</span></td><td><b>Krea 2 Large</b></td><td class="score-cell">1034 <span class="score-sub">±9</span></td><td>14,513</td><td>May 2026</td><td>$60.0 /1k</td><td>样本量最大的主角；Krea 2 另有 Medium 1012 / Medium Turbo 1020</td></tr>
+<tr><td><span class="rank-badge">25</span></td><td>Qwen Image 2.0 Pro</td><td class="score-cell">1030 <span class="score-sub">±11</span></td><td>6,138</td><td>Apr 2026</td><td>$75.0 /1k</td><td>前代</td></tr>
+<tr><td><span class="rank-badge">27</span></td><td>Qwen-Image-2.1-Turbo <span class="tag t-new">新</span></td><td class="score-cell">1029 <span class="score-sub">±12</span></td><td>4,625</td><td>Oct 2026</td><td>$16.0 /1k</td><td>加速档</td></tr>
+<tr><td><span class="rank-badge">31</span></td><td>FLUX.2 [flex]</td><td class="score-cell">1026 <span class="score-sub">±11</span></td><td>6,082</td><td>Nov 2025</td><td>$60.0 /1k</td><td>前代同门</td></tr>
+<tr><td><span class="rank-badge">32</span></td><td>Ideogram 4.0 (Quality)</td><td class="score-cell">1026 <span class="score-sub">±10</span></td><td>10,688</td><td>Jun 2026</td><td>$100.0 /1k</td><td>开放权重对照基线</td></tr>
+<tr><td><span class="rank-badge">36</span></td><td>Krea 2 Medium Turbo</td><td class="score-cell">1020 <span class="score-sub">±11</span></td><td>6,060</td><td>Jun 2026</td><td>$15.0 /1k</td><td>Krea 2 家族</td></tr>
+<tr><td><span class="rank-badge">43</span></td><td>Krea 2 Medium</td><td class="score-cell">1012 <span class="score-sub">±9</span></td><td>14,449</td><td>May 2026</td><td>$30.0 /1k</td><td>Krea 2 家族</td></tr>
+<tr><td><span class="rank-badge">46</span></td><td>FLUX.2 [dev]（<b>榜单锚点</b>）</td><td class="score-cell">1000</td><td>18,040</td><td>Nov 2025</td><td>$12.0 /1k</td><td>Elo 标尺固定参考点</td></tr>
+<tr><td><span class="rank-badge">96</span></td><td>FLUX.2 [klein] 4B</td><td class="score-cell">837 <span class="score-sub">±12</span></td><td>6,418</td><td>Jan 2026</td><td>$14.0 /1k</td><td>Klein 的上代小杯</td></tr>
+<tr><td colspan="7" style="background:#f8fafd;color:var(--sub);font-size:12px">…该榜共 106 条。Grok / Recraft / Luma / HiDream / Seedream / Wan / Ming-Image / GLM-Image / LongCat / Bagel 等见数据附录。<b>MOSS-Image 在本榜无收录。</b></td></tr>
+</tbody></table></div>
+<p class="note"><b>这是本版最重要的数据修订：</b>v2 载录「Qwen-Image 2.1 是 AA 文生图开放权重第一（1041）」。最新快照中 <b>FLUX 3 Image Klein 以 1043 反超，Qwen 1042、Fibo 1039</b>，AA 官方 FAQ 已明文写为「FLUX 3 Image Klein currently leads among open weights models on AA-Image-T2I v2.1 with an Elo score of 1043, followed by Qwen-Image-2.1 (Elo 1042) and Fibo 2.0 (Elo 1039)」。<b>但三者 ±12 的置信区间完全重叠</b>，正确读法是「三强并列，Klein 以微弱优势居首」。Klein 发布于 10-15、仅 9 天就累积 5,184 次对打样本，爬升速度是本期最快的。</p>
+</div>
+
+<h3>3.3　第三方 / 官方 / 自建榜（口径各异，不可跨表比较）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:160px">模型</th><th style="width:230px">榜单 / 评测</th><th style="width:330px">分数与基线</th><th>查证等级与来源</th></tr></thead>
+<tbody>
+<tr><td>FLUX 3 Klein</td><td>BFL 内部 Elo 横评（T2I / 编辑）</td><td>居首：比 FLUX.2 [klein] 9B <b>+91 Elo（T2I）/ +70 Elo（编辑）</b>，参数少 38%；对比基线含 Ideogram V4.5、Qwen-Image 2.1（7B）、Krea 2（12.9B）</td><td><span class="t-warn tag">厂商自评</span><br><span class="src">bfl.ai/blog/flux-3-image-klein</span></td></tr>
+<tr><td>FLUX 3 Klein</td><td>dev.to 100 图 composite 盲测（个人 28 组实测）</td><td><b>84.68</b> vs Qwen-Image 2.1 的 <b>85.72</b>（差 1.04，作者称「硬币翻面级别」）</td><td><span class="t-info tag">已查证原文</span><br><span class="src">dev.to/ai-ksk（2026-10-19）</span></td></tr>
+<tr><td>FLUX 3 Klein</td><td>RTX 5070 / 4070 加速实测</td><td>INT8 + 蒸馏 vs BF16 50 步：<b>快 4.3×–9.3×</b>；5070 由 71s → &lt;8s；4070 由 78s → &lt;9s</td><td><span class="t-info tag">已查证原文</span><br><span class="src">blog.comfy.org/p/flux-3-image-klein-in-comfyui-56b</span></td></tr>
+<tr><td>Qwen-Image 2.1</td><td>Qwen-Image-Bench（官方自建榜）</td><td>总分 <b>60.28</b>，29 个参评模型列第 7、开源权重第 1（高于 Nano Banana 2.0 的 59.82）</td><td><span class="t-info tag">已查证官方</span><br><span class="src">qwen.ai/blog（自建榜，非第三方）</span></td></tr>
+<tr><td>Qwen-Image 2.1</td><td>Image Arena 归一化（madebyagents）</td><td>归一化 <b>70.5</b>，总榜第 10、开源榜第 1（Turbo 版 67.5）</td><td><span class="t-gray tag">媒体转引</span></td></tr>
+<tr><td>Qwen-Image 2.1</td><td>GenAI Showdown 文生图对打</td><td><b>7/15</b>（前代 1.0 为 4/15；Ideogram 4 为 8/15）</td><td><span class="t-gray tag">媒体博客</span></td></tr>
+<tr><td>Fibo 2.0</td><td>Bria 官方规格</td><td><b>8B 参数</b>、<b>100M+ 训练图</b>、<b>100% 授权数据</b>；首个 JSON-Native T2I；三种模式 Generate / Refine / Inspire；输出带 C2PA</td><td><span class="t-info tag">已查证官方</span><br><span class="src">bria.ai/fibo</span></td></tr>
+<tr><td>Fibo 2.0</td><td>Prompt 对齐 / 文字纹理</td><td>Bria 自称「开放模型最佳提示词遵循」、较前代显著提升；AA 文生图 +174 Elo（vs Fibo 1.x）</td><td><span class="t-warn tag">厂商声明</span></td></tr>
+<tr><td>Krea 2</td><td>LMArena 文字渲染子榜（2026-10-07 快照）</td><td>krea-2-medium <b>1127±6</b> / large 1113±6 / turbo 1102±7</td><td><span class="t-info tag">已查证原文回抓</span></td></tr>
+<tr><td>Krea 2</td><td>LMArena 文生图主榜（krea-2-turbo）</td><td>Arena Score <b>1113.2</b>（CI 1108.7–1117.6，51,552 票，#52/82）</td><td><span class="t-gray tag">第三方汇总站转述</span></td></tr>
+<tr><td>Krea 2</td><td>Design Arena 图像生成 Elo（2026-06-29）</td><td>Turbo <b>1236</b> / Medium <b>1238</b>，总榜第 13（高于 FLUX.2 Large 1232）</td><td><span class="t-gray tag">第三方汇总站转述</span></td></tr>
+<tr><td>Krea 2</td><td>AA 文生图 / 编辑</td><td>文生图有榜（Large 1034）；<b>编辑榜无收录</b>——与其「官方不带编辑能力」一致</td><td><span class="t-info tag">AA 榜单实测</span></td></tr>
+<tr><td>MOSS-Image</td><td>LongLongTextBench（LLTB，长文本渲染 Mean-6）</td><td><b>96.3</b>，开源权重 SOTA（英 97.1 / 中 92.4；Qwen Image 2512 为 64.9，落后 31.4 个百分点）</td><td><span class="t-bad tag">论文自评</span><br><span class="src">arXiv 2610.23374v1</span></td></tr>
+<tr><td>MOSS-Image</td><td>RealLayoutArena（RLA）端到端布局 Elo</td><td>端到端 <b>1698.70</b>（第 2，次 GPT Image 2 的 1844.35）；<b>纯 backbone 在共享增强 prompt 下 1807.34（同口径第 1）</b></td><td><span class="t-bad tag">论文自评</span><br><span class="src">arXiv 2610.23374 §5.3</span></td></tr>
+<tr><td>MOSS-Image</td><td>7Bench 布局控制</td><td>mIoU_det <b>0.88</b> / Layout AUC <b>0.70</b>（全表领先；Ideogram 4 为 0.44 / 0.20）</td><td><span class="t-bad tag">论文自评</span></td></tr>
+<tr><td>MOSS-Image</td><td>AA 双榜</td><td><b>无收录</b>（发布 9 天，且定位为布局/文字生成而非编辑）</td><td><span class="t-info tag">AA 榜单实测</span></td></tr>
+<tr><td>全部五款</td><td>GenEval / DPG-Bench / ImageReward / EditBench / Wild-Edit / T2C</td><td><b>均未查到</b>独立标准化评测数据（Klein 发布 10 天、Fibo 5 天、MOSS 9 天，学术复现尚未出现）</td><td><span class="t-gray tag">未查到</span></td></tr>
+</tbody></table></div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 3-3　质量 × 价格散点（AA 文生图 Elo vs API 价格）</h4>
+<div class="csub">气泡大小 = 对打样本量；虚线为 Pareto 前沿（同等质量下最便宜）</div>
+<div id="ch-pareto" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 3-4　质量 × 延迟散点（1MP 端到端）</h4>
+<div class="csub">仅含公开延迟数据的模型；Klein 落在「高质低价低延迟」左上角</div>
+<div id="ch-latency" class="chart tall"></div></div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 3-5　AA 编辑榜 Top 20 全貌（含闭源天花板与五款定位）</h4>
+<div class="csub">橙=闭源/API-only，蓝=开放权重，绿=本次对比五款</div>
+<div id="ch-edit-full" class="chart xtall"></div></div>
+<div class="chart-box"><h4>图 3-6　AA 文生图榜 Top 24 全貌</h4>
+<div class="csub">闭源天花板 1222 → 开放权重三强 1043–1039 的完整落差带</div>
+<div id="ch-t2i-full" class="chart xtall"></div></div>
+</div>

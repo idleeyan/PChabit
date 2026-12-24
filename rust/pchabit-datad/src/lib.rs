@@ -1028,6 +1028,7 @@ fn compute(
     for r in rows.iter().take(PIE_TOP_N) {
         pie.push(serde_json::json!({
             "name": r["appName"],
+            "processName": r["processName"],
             "minutes": r["durationMinutes"],
             "colorHex": r["categoryColorHex"],
         }));
@@ -1109,7 +1110,6 @@ struct DetailSession {
     title: Option<String>,
     start: f64,
     end: Option<f64>,
-    hour: u32,
     day: i64, // 距 1970 的天数
 }
 
@@ -1224,7 +1224,6 @@ fn load_process_sessions(
                 proc_name: p,
                 title: r.get::<_, Option<String>>(1).unwrap_or(None),
                 start: parsed.as_ref().map(|p| p.secs).unwrap_or(0.0),
-                hour: parsed.as_ref().map(|p| p.hour).unwrap_or(0),
                 day: parsed
                     .as_ref()
                     .map(|p| (p.secs / 86_400.0).floor() as i64)
@@ -1254,9 +1253,11 @@ fn sum_key_presses(
     day_end: &str,
 ) -> Result<i64, String> {
     conn.query_row(
+        // Date 列存的是「YYYY-MM-DD 00:00:00」，而调用方传的是带 7 位小数秒的边界；
+        // 直接字符串比较会把起始日排除（今日范围直接 0 条）。统一按日期部分比。
         "SELECT COALESCE(SUM(TotalKeyPresses), 0) FROM KeyboardSessions \
          WHERE ProcessName IS NOT NULL AND (ProcessName = ?1 OR lower(ProcessName) = ?2) \
-           AND Date >= ?3 AND Date < ?4",
+           AND substr(Date,1,10) >= substr(?3,1,10) AND substr(Date,1,10) <= substr(?4,1,10)",
         rusqlite::params![process_name, norm, day_start, day_end],
         |r| r.get::<_, i64>(0),
     )
@@ -1275,7 +1276,7 @@ fn sum_mouse(
             "SELECT COALESCE(LeftClickCount,0) + COALESCE(RightClickCount,0) + COALESCE(MiddleClickCount,0), \
                     COALESCE(TotalMoveDistance,0), COALESCE(ScrollCount,0) FROM MouseSessions \
              WHERE ProcessName IS NOT NULL AND (ProcessName = ?1 OR lower(ProcessName) = ?2) \
-               AND Date >= ?3 AND Date < ?4",
+               AND substr(Date,1,10) >= substr(?3,1,10) AND substr(Date,1,10) <= substr(?4,1,10)",
         )
         .map_err(|e| e.to_string())?;
 
@@ -1454,13 +1455,16 @@ fn compute_detail(
         .map(|(t, _)| truncate_title(t, 48))
         .collect();
 
-    // 小时分布（标签是两位小时数，与 C# AppDetailEngine 一致，不带 ":00"）
+    // 小时分布（标签是两位小时数，与 C# AppDetailEngine 一致，不带 ":00"）。
+    // 跨小时会话按真实覆盖切分：整段塞进开始小时会让单小时出现 >60 分钟的异常值
+    // （例如 00:10→03:34 的 204 分钟曾整段记到 0 点）。
     let mut hour_mins = [0.0f64; 24];
     for s in cur {
-        if s.end.is_none() {
-            continue;
+        if let Some(end) = s.end {
+            if end > s.start {
+                add_hourly(&mut hour_mins, s.start, end);
+            }
         }
-        hour_mins[s.hour as usize % 24] += s.minutes();
     }
     let mut hourly = Vec::with_capacity(24);
     for h in 0..24usize {
@@ -1927,8 +1931,24 @@ pub(crate) fn parse_dt(s: &str) -> Option<Dt> {
     })
 }
 
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
+/// 把 `[start, end)`（本地墙钟秒）按小时边界切开，累加到 24 小时桶。
+/// 会话跨小时时必须拆开统计，否则单小时会出现「超过 60 分钟」的异常值。
+pub(crate) fn add_hourly(buckets: &mut [f64], start: f64, end: f64) {
+    if !(end > start) {
+        return;
+    }
+    let mut cursor = start;
+    while cursor < end {
+        let hour_start = (cursor / 3_600.0).floor() * 3_600.0;
+        let hour_end = hour_start + 3_600.0;
+        let seg_end = hour_end.min(end);
+        let index = (((hour_start / 3_600.0) as i64).rem_euclid(24)) as usize;
+        buckets[index] += (seg_end - cursor) / 60.0;
+        cursor = seg_end;
+    }
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {    let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
     let mp = if m > 2 { m - 3 } else { m + 9 };
@@ -2394,6 +2414,8 @@ pub fn dashboard_json(db: &Path) -> Result<serde_json::Value, String> {
     let mut total = 0.0f64;
     let mut sessions = 0i64;
     let mut apps: HashMap<String, f64> = HashMap::new();
+    // 显示名 → 进程名：前端按进程名取 exe 图标（同一个显示名可能来自多个进程，取首个）
+    let mut apps_proc: HashMap<String, String> = HashMap::new();
     let mut hourly = vec![0.0f64; 24];
     let mut focus_count = 0i64;
     let mut first = String::new();
@@ -2410,7 +2432,10 @@ pub fn dashboard_json(db: &Path) -> Result<serde_json::Value, String> {
         while let Some(row) = rows.next().map_err(|e| e.to_string())? {
             let proc: String = row.get::<_, Option<String>>(0).unwrap_or(None).unwrap_or_default();
             let app: String = row.get::<_, Option<String>>(1).unwrap_or(None).unwrap_or_default();
-            let st: String = row.get::<_, Option<String>>(3).unwrap_or(None).unwrap_or_default();
+            // 列顺序：0 ProcessName / 1 AppName / 2 StartTime / 3 EndTime / 4 Duration / 5 ActiveDuration。
+            // 这里曾误读第 3 列（EndTime）当 StartTime，导致「首末活跃」和小时分布都按结束时间算。
+            let st: String = row.get::<_, Option<String>>(2).unwrap_or(None).unwrap_or_default();
+            let et: Option<String> = row.get::<_, Option<String>>(3).unwrap_or(None);
             let dur: i64 = row.get::<_, Option<i64>>(4).unwrap_or(None).unwrap_or(0);
             let act: i64 = row.get::<_, Option<i64>>(5).unwrap_or(None).unwrap_or(0);
             let mins = session_minutes(act, dur);
@@ -2428,14 +2453,19 @@ pub fn dashboard_json(db: &Path) -> Result<serde_json::Value, String> {
             } else {
                 app.trim().to_string()
             };
+            apps_proc
+                .entry(key.clone())
+                .or_insert_with(|| normalize_process_name(&proc));
             *apps.entry(key).or_insert(0.0) += mins;
-            if let Some(d) = parse_dt(&st) {
-                hourly[d.hour as usize] += mins;
+            match (parse_dt(&st), et.as_deref().and_then(parse_dt)) {
+                (Some(s), Some(e)) if e.secs > s.secs => add_hourly(&mut hourly, s.secs, e.secs),
+                (Some(s), _) => hourly[s.hour as usize] += mins,
+                _ => {}
             }
             if first.is_empty() {
                 first = st.clone();
             }
-            last = st.clone();
+            last = et.unwrap_or_else(|| st.clone());
         }
     }
 
@@ -2461,6 +2491,7 @@ pub fn dashboard_json(db: &Path) -> Result<serde_json::Value, String> {
     for (name, mins) in app_vec.iter().take(8) {
         top.push(serde_json::json!({
             "name": name,
+            "processName": apps_proc.get(name).cloned().unwrap_or_default(),
             "minutes": round1(*mins),
             "share": if total > 0.0 { round1(mins / total * 100.0) } else { 0.0 },
         }));
@@ -3203,6 +3234,8 @@ pub fn timeline_json(db: &Path, date: &str) -> Result<serde_json::Value, String>
 
     let mut lanes: BTreeMap<String, Vec<(f64, f64)>> = BTreeMap::new();
     let mut app_cat: HashMap<String, String> = HashMap::new();
+    // 显示名 → 进程名：泳道名称前要显示 exe 图标，前端按进程名取图
+    let mut lane_proc: HashMap<String, String> = HashMap::new();
     let mut raw_count: usize = 0;
 
     {
@@ -3239,6 +3272,10 @@ pub fn timeline_json(db: &Path, date: &str) -> Result<serde_json::Value, String>
             } else {
                 app_name.trim().to_string()
             };
+
+            lane_proc
+                .entry(key.clone())
+                .or_insert_with(|| normalize_process_name(&proc));
 
             if !app_cat.contains_key(&key) {
                 let fallback = cat_map
@@ -3284,6 +3321,7 @@ pub fn timeline_json(db: &Path, date: &str) -> Result<serde_json::Value, String>
             .unwrap_or_else(|| category_fallback_color(&cat).to_string());
         apps.push(serde_json::json!({
             "name": name,
+            "processName": lane_proc.get(name).cloned().unwrap_or_default(),
             "category": if cat.is_empty() { "未分类".to_string() } else { cat },
             "color": color,
             "minutes": round1(mins),
@@ -3544,6 +3582,131 @@ pub fn notes_json(db: &Path) -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())?;
     let items: Vec<serde_json::Value> = rows.filter_map(|r| r.ok()).collect();
     Ok(serde_json::json!({ "count": items.len(), "items": items }))
+}
+
+// ==================== 多端同步（WebDAV `pchabit_notes.json` / 安卓端） ====================
+//
+// 合并规则、JSON 协议与删除墓碑统一由无依赖的 `pchabit-notes-core` 实现，
+// 桌面壳与安卓 Tauri 端共用同一份 LWW 语义，避免两端各写一套产生漂移。
+
+use pchabit_notes_core::{dump as notes_dump, merge as notes_merge, NoteRecord, NotesDoc};
+
+/// 读取全部便签（含软删除墓碑与归档状态），供同步合并 / 导出。
+pub fn notes_all_records() -> Result<Vec<NoteRecord>, String> {
+    let db = default_db();
+    let conn = open_readonly(&db)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT Id, Content, Color, IsPinned, IsArchived, IsDeleted, \
+                    CreatedAt, UpdatedAt, COALESCE(DeletedAt, '') \
+             FROM StickyNotes",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            let deleted: i64 = r.get(5)?;
+            let deleted_at: String = r.get(8)?;
+            Ok(NoteRecord {
+                id: r.get::<_, String>(0)?,
+                content: r.get::<_, String>(1)?,
+                color: r.get::<_, String>(2)?,
+                pinned: r.get::<_, i64>(3)? != 0,
+                archived: r.get::<_, i64>(4)? != 0,
+                deleted: deleted != 0,
+                created_at: r.get::<_, String>(6)?,
+                updated_at: r.get::<_, String>(7)?,
+                deleted_at: if deleted_at.is_empty() {
+                    None
+                } else {
+                    Some(deleted_at)
+                },
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+/// 把合并判定为“远端更新”的记录在单事务里 upsert（含软删除 / 归档）。
+///
+/// SQL 的 `UpdatedAt >` 是 core LWW 之外的第二道兜底；删除态的 `UpdatedAt`
+/// 在 [`notes_delete`] 里与 `DeletedAt` 同时刷新，因此同一比较即可覆盖墓碑。
+pub fn notes_apply_upserts(upserts: &[NoteRecord]) -> Result<usize, String> {
+    if upserts.is_empty() {
+        return Ok(0);
+    }
+    let mut conn = open_write()?;
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    let mut written = 0usize;
+    for rec in upserts {
+        let pinned = if rec.pinned { 1 } else { 0 };
+        let archived = if rec.archived { 1 } else { 0 };
+        let deleted = if rec.deleted { 1 } else { 0 };
+        let deleted_at = rec.deleted_at.clone().unwrap_or_default();
+        let created_at = if rec.created_at.is_empty() {
+            rec.updated_at.clone()
+        } else {
+            rec.created_at.clone()
+        };
+        let affected = tx
+            .execute(
+                "INSERT INTO StickyNotes \
+                 (Id, Content, Color, SortOrder, IsPinned, IsArchived, IsDeleted, \
+                  CreatedAt, UpdatedAt, DeletedAt, DeviceId, Version, IsOnDesktop, \
+                  WindowLeft, WindowTop, WindowWidth, WindowHeight) \
+                 VALUES (?1,?2,?3,0,?4,?5,?6,?7,?8,NULLIF(?9,''),'',1,0,-1,-1,0,0) \
+                 ON CONFLICT(Id) DO UPDATE SET \
+                   Content = excluded.Content, \
+                   Color = excluded.Color, \
+                   IsPinned = excluded.IsPinned, \
+                   IsArchived = excluded.IsArchived, \
+                   IsDeleted = excluded.IsDeleted, \
+                   DeletedAt = excluded.DeletedAt, \
+                   UpdatedAt = excluded.UpdatedAt \
+                 WHERE excluded.UpdatedAt > StickyNotes.UpdatedAt",
+                rusqlite::params![
+                    rec.id,
+                    rec.content,
+                    rec.color,
+                    pinned,
+                    archived,
+                    deleted,
+                    created_at,
+                    rec.updated_at,
+                    deleted_at
+                ],
+            )
+            .map_err(|e| format!("同步写入便签 {} 失败：{e}", rec.id))?;
+        written += affected;
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(written)
+}
+
+/// 导出当前全量同步文档（活动 items + 删除 tombstones）为 JSON 字符串。
+pub fn notes_sync_doc_json() -> Result<String, String> {
+    let all = notes_all_records()?;
+    let doc = notes_dump(&all);
+    serde_json::to_string(&doc).map_err(|e| format!("序列化同步文档失败：{e}"))
+}
+
+/// 用远端 `pchabit_notes.json` 字节做一次双向合并并落库。
+///
+/// 返回 `(实际写入行数, 合并后活动便签数)`。调用方随后应重新
+/// [`notes_sync_doc_json`] 导出全集回传远端，把本地较新的状态也带上去。
+pub fn notes_merge_remote_bytes(bytes: &[u8]) -> Result<(usize, usize), String> {
+    let remote: NotesDoc =
+        serde_json::from_slice(bytes).map_err(|e| format!("解析远端便签 JSON 失败：{e}"))?;
+    let local = notes_all_records()?;
+    let outcome = notes_merge(&local, &remote);
+    let written = notes_apply_upserts(&outcome.upserts)?;
+    let active = notes_dump(&notes_all_records()?)
+        .count
+        .unwrap_or(0);
+    Ok((written, active))
 }
 
 /// 桌面上的便签（`IsOnDesktop = 1`）：带位置和尺寸，壳启动时按这个把窗口摆出来。

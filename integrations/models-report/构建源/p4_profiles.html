@@ -1,0 +1,130 @@
+<h2><span class="no">5</span> 逐模型档案（图片编辑视角 · v3 更新）</h2>
+<div class="model-grid">
+<div class="model-card"><div class="head c-klein"><h3>FLUX 3 Image Klein</h3><div class="meta">Black Forest Labs · 2026-10-15 · 本期最大赢家：AA 开放权重双榜第一梯队 + 最低价</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>5.6B 生成主干 + Qwen3-VL-4B 编码器（总约 9.6B）；原生 4K / 16MP、15 种宽高比；Distilled 16 步无 guidance / Base 50 步 CFG 3.5；BF16 11.2GB、FP8 5.6GB、NVFP4 5.3GB、INT8 最低 8GB VRAM。</dd>
+<dt>榜单成绩 <span class="tag t-new">v3 更新</span></dt><dd><span class="t-info tag">第三方</span> AA 文生图 <b>1043±12</b>（开放权重第 1、总榜第 21、5,184 样本）；AA 编辑 <b>1072±14</b>（第 26 名）。<span class="t-warn tag">厂商自评</span> 比 FLUX.2 [klein] 9B +91 Elo（T2I）/ +70（编辑）。<span class="t-info tag">已查证原文</span> dev.to 盲测 84.68。</dd>
+<dt>价格 <span class="tag t-new">v3 新增</span></dt><dd>官方 API <b>$9.0 / 1K 图</b>（1024²）= $0.009/张，4K 档 $36/1K；仅为 FLUX 3 Image（$48）的 <b>1/5</b>、Nano Banana 2.1（$33.6）的 1/3.7、Fibo 2.0（$32）的 1/3.6。API 端到端延迟文生图 4.54s / 编辑 7.18s。</dd>
+<dt>速度 <span class="tag t-new">v3 新增</span></dt><dd>INT8 + 蒸馏：5090 ≈4s/1MP、4070 8.9s、5070 &lt;8s（较 BF16 50 步快 4.3–9.3×）；GB300 0.55s。ComfyUI 官方博客实测 5070 由 71s→&lt;8s、4070 由 78s→&lt;9s。</dd>
+<dt>编辑能力详情</dt><dd>像素级编辑（未编辑区域逐像素保留，经 API）；BBox 0–1000 网格布局控制；文字写入 + 修改图内已有文字；最多 10 参考图（&gt;4 张一致性下降）；短提示必须先过 9B 级 PUP 扩写器否则质量明显下降。</dd>
+<dt>本地部署（8GB 视角）</dt><dd><span class="t-best tag">五款中门槛最低且唯一官方口径</span> INT8 ConvRot 8GB、5.6GB 权重；ComfyUI 首日原生 4 模板；AI Toolkit LoRA（rank32）+ NVIDIA NeMo AutoModel；TensorRT-LLM / SGLang Diffusion / vLLM-Omni 高性能栈齐备。</dd>
+<dt>坑点</dt><dd>PUP（18.8GB 文件、一方称常驻约 28GB 显存）在 8GB 卡上无法常驻，只能关闭并手写长描述；bbox 是引导而非硬 mask，局部编辑可能溢出框外；社区有「眼睛画崩」「肢体失败」反馈。</dd>
+<dt>适用场景</dt><dd>本地 8GB 卡用户首选；快速迭代编辑；像素级精确改动；4K 大图输出；对 API 成本极度敏感的批量生产（$0.009/张是全场最低档）。</dd>
+<dt>来源</dt><dd class="src"><a href="https://bfl.ai/blog/flux-3-image-klein">bfl.ai 官方博客</a> · <a href="https://imageklein.com/">imageklein.com 规格页</a> · <a href="https://blog.comfy.org/p/flux-3-image-klein-in-comfyui-56b">ComfyUI 官方博客</a> · <a href="https://artificialanalysis.ai/image/leaderboard/text-to-image">AA 双榜</a> · dev.to 实测</dd>
+</dl>
+</div></div>
+
+<div class="model-card"><div class="head c-qwen"><h3>Qwen-Image 2.1</h3><div class="meta">阿里通义 · 2026-09-20 · 榜单最全，但开放权重第一被反超</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>7B 生成主干 + Qwen3-VL-8B（总约 15B）；32 层单流 DiT + 混合粒度注意力 + KV cache 复用；原生 2K；<b>64 通道 RGBA VAE（16× 压缩）</b>，解码直接带 alpha。</dd>
+<dt>榜单成绩 <span class="tag t-new">v3 更新</span></dt><dd><span class="t-info tag">第三方</span> AA 文生图 <b>1042±12</b>（开放权重第 2，v2 时代的第一）；AA 编辑 <b>1081±13</b>（第 23 名）。<span class="t-warn tag">厂商自评</span> Qwen-Image-Bench 60.28（29 模型第 7、开源第 1）。<span class="t-gray tag">媒体</span> Image Arena 归一化 70.5。</dd>
+<dt>价格 <span class="tag t-new">v3 新增</span></dt><dd>AA 标注 <b>「No API available」</b>（开源权重版无官方 API）；同名 API 线另有 <b>Qwen-Image-2.1-Pro $35.3 /1K</b>、<b>Qwen-Image-2.1-Turbo $16.0 /1K</b>（对应 Elo 1056 / 1064）。</dd>
+<dt>编辑能力详情</dt><dd>局部编辑三件套（圈选/涂鸦/独立 mask）精确锁定区域；原生透明图层（贴纸/抠图免后处理，ComfyUI 用 SplitImageWithAlpha 接 RGB 下游）；10 参考图；身份保持强项；编辑 25 步以下重写整幅会丢一致性。</dd>
+<dt>本地部署（8GB 视角）</dt><dd>社区 GGUF Q4_K_M 约 4.2–4.5GB，6–8GB 可试；int8_convrot 7.26GB；ComfyUI 原生 5 模板（T2I/编辑/去背/Turbo T2I/Turbo 编辑）；官方 4 步 Lightning 蒸馏 LoRA（非官方发布）。</dd>
+<dt>坑点</dt><dd>长标注文字易乱码（需 CFG 4~5，每步双跑速度减半）；图灵卡 --force-fp16 会病态卡死；VAE 写实细节有棋盘格（换 texture_fix_vae）；GGUF 需补丁节点支持 8B 文本编码器。</dd>
+<dt>适用场景</dt><dd>透明贴纸/商品图/抠图；需多参考合成的编辑；追求编辑精度的本地工作流；<b>但商用需另购授权</b>（Research License 仅非商用）。</dd>
+<dt>来源</dt><dd class="src"><a href="https://qwen.ai/blog?id=qwen-image-2.1">qwen.ai 官方博客</a> · <a href="https://docs.comfy.org/zh/tutorials/image/qwen/qwen-image-2-1">ComfyUI 官方文档</a> · <a href="https://artificialanalysis.ai/image/leaderboard/editing">AA 双榜</a> · madebyagents</dd>
+</dl>
+</div></div>
+
+<div class="model-card"><div class="head c-fibo"><h3>Fibo 2.0</h3><div class="meta">Bria · 2026-10-20 · AA 编辑榜开放权重最前位（1088）</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>8B 主干 + Qwen3-VL-4B（Perceiver 压缩 256–512 gist token）；44 块单流 DiT，flow matching，5 块 cross-attn；Dev 50 步/CFG 5.0、Edit Turbo 4 步（约 25× 提速）；FLUX.2 VAE 潜空间；bf16 16.25GB（全套 25.5GB）。</dd>
+<dt>榜单成绩 <span class="tag t-new">v3 更新</span></dt><dd><span class="t-info tag">第三方</span> AA 编辑 <b>1088±14</b>（第 22 名、开放权重阵营最前；与 Klein 的 1072±14 <b>区间不重叠</b>）；AA 文生图 <b>1039±12</b>（开放权重第 3）。v1 一代 FIBO 在编辑榜为 915±19 —— <b>二代提升约 +173 Elo</b>。</dd>
+<dt>价格 <span class="tag t-new">v3 新增</span></dt><dd>AA 口径 <b>$32.0 / 1K 图</b>；对比 Klein $9.0、Muse Image $10.0、Qwen-Image-2.1-Turbo $16.0 —— 在开放权重编辑模型里属中档，但在「合规素材」场景有溢价理由。</dd>
+<dt>官方规格 <span class="tag t-new">v3 新增</span></dt><dd>Bria 官网：<b>8B 参数、100M+ 训练图、100% 授权数据</b>；首个 <b>JSON-Native T2I</b>；三种模式 Generate（短提示→结构化 JSON→出图）/ Refine（只改指定属性，可复现迭代）/ Inspire（风格参考图融合）；输出带 C2PA 溯源；另有 Fibo Lite 走 Docker 本地部署。</dd>
+<dt>编辑能力详情</dt><dd>真 mask 重生成（区域外像素原样保持）；VGL JSON 解耦控制（改属性不破坏场景，可版本化/diff）；≤4 参考图（虚拟试穿/产品植入）；扩图走 Bria Expand 节点；Turbo 无负面提示词。</dd>
+<dt>本地部署（8GB 视角）</dt><dd><span class="t-warn tag">门槛偏高</span> 第三方估 12GB（INT8 勉强）/16GB 舒适；ComfyUI PR #17240 需开发版；无官方 GGUF；bria-vgl 自动扩写依赖 Google Gemini API key（非全本地）。</dd>
+<dt>适用场景</dt><dd>企业合规素材流水线；参数化批量编辑（JSON 可版本化/diff）；产品图/试穿；愿付费走 Bria API 的商业团队。</dd>
+<dt>来源</dt><dd class="src"><a href="https://bria.ai/fibo">bria.ai 官方页</a> · HF 模型卡（已查证）· <a href="https://docs.comfy.org/tutorials/partner-nodes/bria/fibo">ComfyUI 教程</a> · <a href="https://artificialanalysis.ai/image/leaderboard/editing">AA 编辑榜</a></dd>
+</dl>
+</div></div>
+
+<div class="model-card"><div class="head c-krea"><h3>Krea 2（及 Krea 3 动态）</h3><div class="meta">Krea.ai · 2026-06-22 · 美学与 LoRA 生态强，但编辑缺席</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>12B 主干（HF 页标 13B）+ Qwen3-VL-4B（总约 16B）；MMDiT 28 块；RAW 52 步/CFG 3.5、Turbo 8 步；从零训练、剔除 AI 生成图；Qwen-Image VAE。</dd>
+<dt>榜单成绩 <span class="tag t-new">v3 更新</span></dt><dd><span class="t-info tag">第三方</span> AA 文生图 <b>Large 1034±9</b>（14,513 样本，五款中样本量最大）、Medium Turbo 1020、Medium 1012；<b>AA 编辑榜无收录</b>（与「官方不带编辑能力」一致）。<span class="t-info tag">已查证原文</span> LMArena 文字渲染子榜 medium 1127±6 / large 1113±6 / turbo 1102±7。</dd>
+<dt>新动态 <span class="tag t-new">v3 新增</span></dt><dd><b>Krea 3 已于 2026-10 进入 AA 编辑榜</b>：Ultra <b>1151±14</b>（并列第 4）、Fast <b>1126±14</b>（第 11），说明 Krea 三代已补齐编辑能力——这是 Krea 2 用户最值得关注的换代信号。Krea 3 尚未出现在 AA 文生图榜。</dd>
+<dt>价格 <span class="tag t-new">v3 新增</span></dt><dd>AA 口径：Krea 2 Large <b>$60.0 / 1K</b>、Medium $30.0、Medium Turbo $15.0；Krea 3 Ultra <b>$270.0</b>、Fast $70.0 —— 三代价格翻了 4.5 倍，定位明显上移。</dd>
+<dt>编辑能力详情</dt><dd><span class="t-bad tag">模型本体无编辑</span> 需平台 Krea Edit（区域编辑/重打光/外扩）；风格迁移 + 情绪板 + 四档创意参数（Raw/Low/Medium/High）为招牌；官方 9 款风格 LoRA；社区有 outpaint demo 与身份保持补丁（已有「变成另一个人」翻车反馈）。</dd>
+<dt>本地部署（8GB 视角）</dt><dd>社区经验：16GB 充裕、8GB 以下可推理（INT8 ConvRot，需 v0.27+）；RAW 训 LoRA → Turbo 推理；SGLang 服务端 0.64 req/s（并发 20）。</dd>
+<dt>适用场景</dt><dd>品牌视觉/风格化创作/艺术探索；LoRA 定制风格；非编辑用途的批量出图。<b>要编辑能力请直接看 Krea 3。</b></dd>
+<dt>来源</dt><dd class="src">krea.ai 官方仓库 · ImageBench V1 · <a href="https://artificialanalysis.ai/image/leaderboard/text-to-image">AA 文生图榜</a> · arena.ai 文字子榜 · RisingTrends</dd>
+</dl>
+</div></div>
+
+<div class="model-card"><div class="head c-moss"><h3>MOSS-Image</h3><div class="meta">OpenMOSS · 2026-10-16 · 文字与布局王者，但两个 AA 榜都没有它</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>5B 单流 DiT（42 层，Muon 优化器）+ <b>冻结 Qwen3.5-9B</b> 编码器 + FLUX.2 VAE（small）；训练 1–2MP、可外推 0.25–4MP；4096 token 长 Prompt；int8 DiT 5.4GB + W4A8 编码器 7.3GB。</dd>
+<dt>榜单成绩 <span class="tag t-new">v3 更新</span></dt><dd><span class="t-bad tag">全部论文自评</span> LLTB 长文字 <b>96.3</b>（英 97.1 / 中 92.4，开源 SOTA）；7Bench 布局 mIoU <b>0.88</b> / AUC 0.70（碾压 Ideogram 4 的 0.44/0.20）；RLA 端到端 <b>1698.70</b>（第 2，次 GPT Image 2 的 1844.35），纯 backbone 共享增强 prompt 下 <b>1807.34（同口径第 1）</b>。<b>AA 文生图 / 编辑双榜均无收录</b>——发布 9 天且未接入 AA 评测流程。</dd>
+<dt>价格 <span class="tag t-new">v3 新增</span></dt><dd><b>无官方 API</b>；权重 Apache 2.0 完全开源，可自托管零调用成本（这也是它「无 API 价」的原因）。论文另说明端到端 RLA 成绩部分由闭源 agentic PE 模块（外部 LLM）贡献。</dd>
+<dt>官方定位 <span class="tag t-new">v3 新增</span></dt><dd>arXiv 2610.23374 摘要明确：从零预训练 5B 单流 DiT，实现<b>双语长文本渲染与精确布局控制</b>，并配套 <b>LLTB 与 RLA 两个新评测基准</b>；开源模型 + 训练配方 + 评测框架（35 页报告）。论文承认系统 <b>no direct image-conditioning</b>（无参考图/编辑）。</dd>
+<dt>编辑能力详情</dt><dd><span class="t-bad tag">无图片编辑</span> 唯一「编辑相邻」能力是改 JSON prompt 里的 caption 与 bbox 坐标后<b>重新生成</b>——本质是「改 prompt 再生成」，不是对已有像素做编辑。</dd>
+<dt>本地部署（8GB 视角）</dt><dd>ComfyUI 插件（Manager 安装，需 0.42.0+）官方 4 工作流；社区 8/4 步加速；diffsynth 支持 LoRA（6/8GB 训练教程）。</dd>
+<dt>适用场景</dt><dd>海报/信息图/UI 排版设计稿；长文字 + 精确布局；Apache 2.0 全开源商用无门槛；作为 LoRA 微调底座做垂直风格定制。</dd>
+<dt>来源</dt><dd class="src"><a href="https://arxiv.org/abs/2610.23374">arXiv 2610.23374（已查证）</a> · <a href="https://openmoss.ai/MOSS-Image/">openmoss.ai</a> · <a href="https://docs.comfy.org/zh/tutorials/image/moss-image/moss-image">ComfyUI 文档</a> · 量子位</dd>
+</dl>
+</div></div>
+
+<div class="model-card"><div class="head" style="background:linear-gradient(135deg,#2b1b4d,#4c2f8a,#7c3aed)"><h3>Ming-Image-0.2-Design</h3><div class="meta">蚂蚁 inclusionAI · 2026-11-25 · 设计向 6B，AA 开放权重 Elo 1095</div></div><div class="body">
+<dl>
+<dt>关键参数</dt><dd>6B 单流 DiT（30 层）+ <b>Ling mini 2.0 MoE 编码器 11.67B</b>（双 caption 流）+ Ming VAE（0.13B）；默认 2048×2048，<b>12 步 / CFG 1.0</b>；原生 RGBA 四通道输出。</dd>
+<dt>榜单成绩</dt><dd><span class="t-info tag">第三方初步</span> AA-Image-T2I v2.1 <b>1095 ±12</b>（95% CI 1083–1107；开放权重第 1、总榜约第 24；2026-11-25 初步）；较 0.1 代 +94。<span class="t-gray tag">未收录</span> AA 编辑榜——设计编辑不等于通用图像编辑。</dd>
+<dt>设计能力</dt><dd>UI/网页稿、信息图、海报、电商主图、空间效果图；文字渲染第一梯队；<b>单张参考图设计编辑</b>；<b>无 mask 涂抹 / 多参考 / 扩图</b>；图层分解由独立的 Design-Layer 0.2 完成（2026-12-01 开源）。</dd>
+<dt>本地部署</dt><dd><span class="t-warn tag">官方 80GiB</span> 本地 int8 DiT 5.75GB + W4A8 编码器 11.93GB + VAE 0.24GB；社区 int8 约 16GB 可跑；建议 1024² 试稿、2048² 成品，CFG 固定 1.0。</dd>
+<dt>许可 / 生态</dt><dd><span class="t-best tag">MIT</span> 可商用无门槛；ComfyUI 原生 T2I RGBA 模板；SGLang cookbook；LoRA 生态刚起步，暂无官方风格 LoRA。</dd>
+<dt>适用场景</dt><dd>设计稿与电商交付、透明素材、2K 版式；<b>不承担</b>换装/改字/抠图等通用编辑——那些仍交给 Qwen 2.1 / Fibo 2.0。</dd>
+<dt>来源</dt><dd class="src"><a href="https://docs.comfy.org/tutorials/image/ming-image/ming-image-0-1-design">ComfyUI 官方教程</a> · 模型卡（12 步 / CFG 1.0 / 80GiB） · <a href="https://ultrathink.ai/news/inclusionai-ming-image-0-2-design-open-weight-aa-image">AA 1095 报道</a> · <a href="https://m.ithome.com/html/1034198.htm">IT之家</a></dd>
+</dl>
+</div></div>
+</div>
+
+<h2><span class="no">6</span> 可视化对比中心<span class="sub">19 个组件拆解差异</span></h2>
+<div class="card">
+<p style="font-size:13px;color:var(--sub)">本节集中呈现结构性差异：参数构成、能力雷达、能力热力图、性价比气泡、许可自由度、发布时间线、综合评分仪表盘与选型决策矩阵。<b>其中时间线、热力图、仪表盘、气泡图、决策矩阵为 v3 全新组件。</b></p>
+</div>
+
+<div class="grid2">
+<div class="chart-box"><h4>图 6-1　参数量构成（主干 vs 含编码器总规模，十亿参数）</h4>
+<div id="ch-params" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 6-2　编辑能力雷达（10 分制，7 维度）</h4>
+<div id="ch-radar" class="chart tall"></div></div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 6-3　能力热力图（15 项能力 × 5 模型，越绿越强）</h4>
+<div class="csub">按能力矩阵逐项量化：0 = 不支持，10 = 原生最强</div>
+<div id="ch-heat" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 6-4　性价比气泡图（AA Elo × 价格 × 样本量）</h4>
+<div class="csub">X = API 价格（$ / 1K 图），Y = AA 文生图 Elo，气泡 = 样本量</div>
+<div id="ch-bubble" class="chart tall"></div></div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 6-5　许可证商用自由度（越高越自由）</h4>
+<div class="csub">综合「是否可商用 / 营收门槛 / 是否需签约 / 可否自托管」四项打分</div>
+<div id="ch-license" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 6-6　分辨率与显存双维散点</h4>
+<div class="csub">X = 最低显存门槛（GB），Y = 最高生成分辨率（MP）</div>
+<div id="ch-scatter2" class="chart tall"></div></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h4 style="font-size:15px;margin-bottom:12px">图 6-7　发布与上榜时间线</h4>
+<div class="timeline">
+<div class="tl-item r"><span class="tl-date">2026-06-22</span><b>Krea 2 v1.0 发布</b> —— RAW 52 步 + Turbo 8 步双权重，官方明确不带编辑能力；至今累积 14,513 次 AA 对打样本。</div>
+<div class="tl-item q"><span class="tl-date">2026-09-20</span><b>Qwen-Image 2.1 开源</b> —— 7B + RGBA VAE，迅速登上 AA 双榜并长期保持开放权重第一（1041/1083）。</div>
+<div class="tl-item k"><span class="tl-date">2026-10-15</span><b>FLUX 3 Image Klein 发布</b> —— 同日进 ComfyUI 原生、Diffusers、TensorRT-LLM；发布 9 天累积 5,184 样本。</div>
+<div class="tl-item m"><span class="tl-date">2026-10-16</span><b>MOSS-Image 论文与权重发布</b> —— arXiv 2610.23374，35 页报告 + LLTB/RLA 两个新基准，Apache 2.0。</div>
+<div class="tl-item f"><span class="tl-date">2026-10-18/20</span><b>Fibo 2.0 权重上传并正式发布</b> —— 8B、100M+ 授权训练图、JSON-Native，进 AA 编辑榜第 22。</div>
+<div class="tl-item k"><span class="tl-date">2026-10-21</span><b>ComfyUI PR #17240 合并</b> —— Fibo 2.0 原生核心支持进入开发版。</div>
+<div class="tl-item q"><span class="tl-date">2026-10-25 <span class="tag t-new">本次抓取</span></span><b>AA 快照刷新</b> —— Klein 以 1043 反超 Qwen 的 1042 登顶开放权重；Krea 3、Qwen-Image 3.0 系列进入编辑榜。</div>
+</div>
+</div>
+
+<h4 style="font-size:15px;margin:18px 0 10px">图 6-8　综合评分仪表盘（编辑 / 文生图 / 本地可落地性）</h4>
+<div class="grid3" style="margin-top:4px">
+<div class="gauge-card"><div class="g-title">编辑综合</div><div id="ch-gauge1" class="g-body"></div><div class="g-note">按 AA 编辑 Elo 归一化<br>（1072–1088 → 60–100）</div></div>
+<div class="gauge-card"><div class="g-title">文生图综合</div><div id="ch-gauge2" class="g-body"></div><div class="g-note">按 AA 文生图 Elo 归一化<br>（1034–1043 → 60–100）</div></div>
+<div class="gauge-card"><div class="g-title">本地可落地性</div><div id="ch-gauge3" class="g-body"></div><div class="g-note">显存门槛 + 量化生态 + 官方口径<br>综合打分</div></div>
+</div>

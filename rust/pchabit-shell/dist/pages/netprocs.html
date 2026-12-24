@@ -5,6 +5,7 @@
 <title>进程网速</title>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 <style>
   html, body { height: 100%; }
   body { padding: 0; overflow: hidden; }
@@ -53,7 +54,10 @@
   .list { flex: 1; overflow-y: auto; padding-bottom: 8px; }
   .row { font-size:12.5px; border-bottom: 1px solid var(--divider); }
   .row:hover { background: var(--zebra); }
-  .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .row .nm { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--text); }
+  .row .nm .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .nm .ico { width: 14px; height: 14px; }
+  .row .nm .ico.ph { font-size: 9.5px; }
   .head > span, .row > span { min-width: 0; white-space: nowrap; }
   .row .dn, .row .up, .row .td { overflow: hidden; text-overflow: ellipsis; }
   .row .dn { color: var(--gold-hi); font-variant-numeric: tabular-nums; }
@@ -111,6 +115,53 @@
     if (timer) { clearInterval(timer); timer = null; }
   }
 
+  var LAST_RATE = [];
+  var LAST_TMAP = {};
+  var LAST_ESTATS = false;
+
+  // 列表每轮重建；图标由 PCIcons 缓存，取到后立刻用同一份快照重画一次
+  function drawRows(rate, tmap, d) {
+    LAST_RATE = rate;
+    LAST_TMAP = tmap;
+    LAST_ESTATS = !!(d && d.estats);
+    var list = document.getElementById('list');
+    list.innerHTML = '';
+    if (!rate.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = LAST_ESTATS ? '当前没有进程在用网' : '无进程数据（需要管理员权限才能按进程归因）';
+      list.appendChild(e);
+      return;
+    }
+    rate.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var nm = document.createElement('span');
+      nm.className = 'nm';
+      if (r.n) PCIcons.add(nm, r.n, r.n);
+      var txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = r.n || ('PID ' + (r.p || ''));
+      nm.appendChild(txt);
+      nm.title = (r.n || '') + (r.c ? '　' + r.c + ' 个连接' : '');
+      var dn = document.createElement('span');
+      dn.className = 'r dn';
+      dn.textContent = (r.d || 0) > 0 ? fmtRate(r.d) : '—';
+      var up = document.createElement('span');
+      up.className = 'r up';
+      up.textContent = (r.u || 0) > 0 ? fmtRate(r.u) : '—';
+      var td = document.createElement('span');
+      td.className = 'r td';
+      var t = tmap[r.n];
+      td.textContent = t ? fmtBytes(t.d || 0) : '—';
+      row.appendChild(nm); row.appendChild(dn); row.appendChild(up); row.appendChild(td);
+      list.appendChild(row);
+    });
+    PCIcons.load(rate.map(function (r) { return r.n; }).filter(Boolean), function () {
+      drawRows(LAST_RATE, LAST_TMAP, { estats: LAST_ESTATS });
+    });
+  }
+
   function pull() {
     if (!window.__TAURI__) return;
     window.__TAURI__.core.invoke('net_procs', { top: 30 }).then(function (d) {
@@ -132,35 +183,7 @@
       var tmap = {};
       (today instanceof Array ? today : []).forEach(function (t) { tmap[t.n] = t; });
 
-      var list = document.getElementById('list');
-      list.innerHTML = '';
-      if (!rate.length) {
-        var e = document.createElement('div');
-        e.className = 'empty';
-        e.textContent = (d && d.estats) ? '当前没有进程在用网' : '无进程数据（需要管理员权限才能按进程归因）';
-        list.appendChild(e);
-        return;
-      }
-      rate.forEach(function (r) {
-        var row = document.createElement('div');
-        row.className = 'row';
-        var nm = document.createElement('span');
-        nm.className = 'nm';
-        nm.textContent = r.n || ('PID ' + (r.p || ''));
-        nm.title = (r.n || '') + (r.c ? '　' + r.c + ' 个连接' : '');
-        var dn = document.createElement('span');
-        dn.className = 'r dn';
-        dn.textContent = (r.d || 0) > 0 ? fmtRate(r.d) : '—';
-        var up = document.createElement('span');
-        up.className = 'r up';
-        up.textContent = (r.u || 0) > 0 ? fmtRate(r.u) : '—';
-        var td = document.createElement('span');
-        td.className = 'r td';
-        var t = tmap[r.n];
-        td.textContent = t ? fmtBytes(t.d || 0) : '—';
-        row.appendChild(nm); row.appendChild(dn); row.appendChild(up); row.appendChild(td);
-        list.appendChild(row);
-      });
+      drawRows(rate, tmap, d);
     }).catch(function (e) {
       document.getElementById('list').innerHTML =
         '<div class="empty">读取失败：' + e + '</div>';

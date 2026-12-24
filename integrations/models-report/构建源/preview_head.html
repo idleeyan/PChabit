@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>v3 图表总览（真实 Chromium 渲染验证）</title>
+<style>
+:root{--line:#e0e5ee;--sub:#5a6274;--card:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;background:#eef1f6;padding:14px}
+h1{font-size:17px;margin-bottom:10px;color:#1a1f2c}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+.box h4{font-size:12.5px;color:#3a4157;font-weight:700;padding:2px 4px 6px;border-bottom:1px solid #f0f3fb;margin-bottom:4px}
+.c{width:100%;height:392px}
+.c.tall{height:392px}
+.c.xtall{height:560px}
+.wide{grid-column:span 2}
+</style>
+</head>
+<body>
+<h1>v3 图表总览（Edge/Chromium 真实渲染）</h1>
+<div class="grid">
+<div class="box"><h4>图 3-1 AA 文生图开放权重三强微观对比</h4><div id="ch-open-t2i" class="c"></div></div>
+<div class="box"><h4>图 3-2 Elo 与 95% 置信区间误差棒</h4><div id="ch-errbar" class="c"></div></div>
+<div class="box"><h4>图 3-3 质量 × 价格散点（Pareto）</h4><div id="ch-pareto" class="c"></div></div>
+<div class="box"><h4>图 3-4 延迟对比（多口径，对数轴）</h4><div id="ch-latency" class="c"></div></div>
+<div class="box wide"><h4>图 3-5 AA 编辑榜全貌（闭源天花板 → 五款定位）</h4><div id="ch-edit-full" class="c xtall"></div></div>
+<div class="box wide"><h4>图 3-6 AA 文生图榜全貌</h4><div id="ch-t2i-full" class="c xtall"></div></div>
+<div class="box"><h4>图 4-1 GPU 生成时间（对数轴）</h4><div id="ch-gpu-time" class="c"></div></div>
+<div class="box"><h4>图 4-2 推理步数对比</h4><div id="ch-accel" class="c"></div></div>
+<div class="box"><h4>图 4-3 权重体积 × 8GB 门槛</h4><div id="ch-vram" class="c"></div></div>
+<div class="box"><h4>图 4-4 量化档位覆盖数</h4><div id="ch-quant" class="c"></div></div>
+<div class="box wide"><h4>图 4-5 生态成熟度雷达</h4><div id="ch-eco" class="c"></div></div>
+<div class="box"><h4>图 6-1 参数量构成</h4><div id="ch-params" class="c"></div></div>
+<div class="box"><h4>图 6-2 编辑能力雷达</h4><div id="ch-radar" class="c"></div></div>
+<div class="box wide"><h4>图 6-3 能力热力图（15 项 × 5 模型）</h4><div id="ch-heat" class="c tall"></div></div>
+<div class="box"><h4>图 6-4 性价比气泡图</h4><div id="ch-bubble" class="c"></div></div>
+<div class="box"><h4>图 6-5 许可证商用自由度</h4><div id="ch-license" class="c"></div></div>
+<div class="box"><h4>图 6-6 分辨率 × 显存散点</h4><div id="ch-scatter2" class="c"></div></div>
+<div class="box"><h4>图 6-8a 编辑综合仪表盘</h4><div id="ch-gauge1" class="c"></div></div>
+<div class="box"><h4>图 6-8b 文生图综合仪表盘</h4><div id="ch-gauge2" class="c"></div></div>
+<div class="box"><h4>图 6-8c 本地可落地性仪表盘</h4><div id="ch-gauge3" class="c"></div></div>
+</div>

@@ -604,6 +604,24 @@ pub fn aggregate_day(store: &Store, date: &str, now: &str, log: &LogFn) -> Resul
     let first_active = first_ms.map(hhmm);
     let last_active = last_ms.map(hhmm);
 
+    // 应用切换：只统计「进程发生变化」的相邻会话，且间隔 ≤30 秒，与切换关系图（桑基）同口径。
+    // 原先用「会话数 - 1」：会话是按窗口标题变化切段的（浏览器标签标题频繁变），
+    // 会把同一应用内部的切片也算成一次切换，实测约为真实切换数的 2 倍。
+    let app_switches = {
+        let mut count = 0i64;
+        let mut prev: Option<(&str, Option<i64>)> = None;
+        for s in &apps {
+            let start_ms = dt::parse_stamp(&s.start);
+            if let (Some((prev_proc, Some(prev_end))), Some(start_ms)) = (prev, start_ms) {
+                if !prev_proc.eq_ignore_ascii_case(&s.process) && start_ms - prev_end <= 30_000 {
+                    count += 1;
+                }
+            }
+            prev = Some((s.process.as_str(), s.end.as_deref().and_then(dt::parse_stamp)));
+        }
+        count
+    };
+
     let out = DailyOut {
         date: date.to_string(),
         total_keys,
@@ -615,7 +633,7 @@ pub fn aggregate_day(store: &Store, date: &str, now: &str, log: &LogFn) -> Resul
         web_pages,
         web_duration_ticks,
         web_active_ticks,
-        app_switches: (apps.len() as i64 - 1).max(0),
+        app_switches,
         focus_minutes: focus_total,
         web_minutes: web_minutes_val,
         cpu_avg,

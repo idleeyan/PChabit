@@ -30,6 +30,9 @@ aside .ranges button:hover { border-color:var(--gold); color:var(--text); }
 aside .ranges button.on { background:var(--gold-soft); border-color:var(--gold); color:var(--text); }
 main { flex:1; min-width:0; padding:14px 16px 20px; overflow:auto; }
 .sub { color:var(--dim); font-size:11.5px; margin-bottom:12px; }
+#name { display:flex; align-items:center; gap:8px; }
+#name .ico { width:22px; height:22px; border-radius:4px; }
+#name .ico.ph { font-size:13px; }
 .kpi .d { font-size:11.5px; }
 .up { color:var(--green); }
 .down { color:var(--red); }
@@ -110,7 +113,11 @@ ul.titles li { font-size:11.5px; color:var(--text); padding:4px 0; border-bottom
       if (a.processName && procs.indexOf(a.processName) < 0) procs.push(a.processName);
     });
     window.__TAURI__.core.invoke('app_icons', { procs: procs })
-      .then(function (m) { ICONS = m || {}; renderList(); })
+      .then(function (m) {
+        ICONS = m || {};
+        renderList();
+        if (CUR) paintName(CUR);
+      })
       .catch(function () { });
   }
   var CUR = null;
@@ -181,10 +188,30 @@ ul.titles li { font-size:11.5px; color:var(--text); padding:4px 0; border-bottom
     if (!shown) ul.appendChild(el('li', 'empty', '没有匹配的应用'));
   }
 
+  // 详情页头部：应用名前面也带图标（列表里的图标逻辑复用同一份 ICONS 缓存）
+  function paintName(a) {
+    var h = document.getElementById('name');
+    if (!h) return;
+    h.innerHTML = '';
+    var url = ICONS[a.processName];
+    if (url) {
+      var im = document.createElement('img');
+      im.className = 'ico';
+      im.src = url;
+      im.alt = '';
+      h.appendChild(im);
+    } else {
+      var ph = el('span', 'ico ph',
+        String(a.appName || a.processName || '?').trim().charAt(0).toUpperCase());
+      h.appendChild(ph);
+    }
+    h.appendChild(document.createTextNode(a.appName || a.processName));
+  }
+
   function select(a) {
     CUR = a;
     renderList();
-    document.getElementById('name').textContent = a.appName || a.processName;
+    paintName(a);
     document.getElementById('sub').textContent = '加载中…';
     window.__TAURI__.core.invoke('app_detail', {
       process: a.processName,
@@ -217,7 +244,9 @@ ul.titles li { font-size:11.5px; color:var(--text); padding:4px 0; border-bottom
       ['最长一次', fmtMins(d.longestSessionMinutes), '', 'flat'],
       ['平均每次', fmtMins(d.avgMinutes), '', 'flat'],
       ['专注次数', String(d.focusCount || 0), fmtMins(d.focusMinutes) + ' 专注', 'flat'],
-      ['键鼠', d.hasKeyMouse ? String(Math.round(d.mouseClicks || 0)) + ' 点击' : '无按键记录', '', 'flat'],
+      ['键鼠', d.hasKeyMouse
+        ? (Math.round(d.keyPresses || 0) + ' 键 / ' + Math.round(d.mouseClicks || 0) + ' 击')
+        : '无按键记录', rangeLabel() + ' 累计', 'flat'],
     ].forEach(function (k) {
       var box = el('div', 'kpi');
       box.appendChild(el('div', 'n', k[0]));

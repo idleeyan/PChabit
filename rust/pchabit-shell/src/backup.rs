@@ -145,44 +145,33 @@ pub fn local_backup() -> Result<(PathBuf, u64), String> {
     Ok((dst, size))
 }
 
-/// 便签同步：远端 `pchabit_notes.json` 与本地互并（按 Id 去重、`updatedAt` 新的赢），
-/// 合并结果再传回远端。返回 `(新增/更新条数, 本地总条数)`。
+/// 便签同步：拉取远端 `pchabit_notes.json`，按 `updatedAt` 最后写入获胜做双向合并，
+/// 删除通过 `tombstones` 传播；合并后的全集（含墓碑）再传回远端。
+/// 返回 `(远端写入条数, 本地活动便签总数)`。
 /// 需要 `WebDAV*` 配好且 `StickyNotesSyncEnabled` 为真（调用方判断）。
 pub fn notes_sync() -> Result<(usize, usize), String> {
     let d = dav()?;
-    let db = pchabit_datad::default_db();
-    let local = pchabit_datad::notes_json(&db)?;
-    let local_items: Vec<serde_json::Value> =
-        local["items"].as_array().cloned().unwrap_or_default();
 
-    let mut merged = local_items.clone();
-    if let Some(bytes) = d.get("pchabit_notes.json")? {
-        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            if let Some(arr) = v["items"].as_array() {
-                let known: std::collections::HashSet<String> = local_items
-                    .iter()
-                    .filter_map(|n| n["id"].as_str().map(|s| s.to_string()))
-                    .collect();
-                for it in arr {
-                    if let Some(id) = it["id"].as_str() {
-                        if !known.contains(id) {
-                            merged.push(it.clone());
-                        }
-                    }
-                }
-            }
+    // 1) 远端存在则合并落库；404 / 空文件按首次同步处理（只上传本地全集）。
+    let imported = match d.get("pchabit_notes.json")? {
+        Some(bytes) if !bytes.is_empty() => {
+            let (written, _active) = pchabit_datad::notes_merge_remote_bytes(&bytes)?;
+            written
         }
-    }
+        _ => 0,
+    };
 
-    let imported = pchabit_datad::notes_import(&merged)?;
-    // 导入后再读一遍（本地已是合并后的全集），整份上传
-    let now = pchabit_datad::notes_json(&db)?;
-    let bytes = serde_json::to_vec(&now).map_err(|e| format!("序列化便签失败：{e}"))?;
-    let code = d.put("pchabit_notes.json", &bytes)?;
+    // 2) 合并后重新导出全集（活动 items + tombstones）整份回传。
+    let body = pchabit_datad::notes_sync_doc_json()?;
+    let code = d.put("pchabit_notes.json", body.as_bytes())?;
     if !(200..=299).contains(&code) {
         return Err(format!("便签上传返回 {code}"));
     }
-    let total = now["items"].as_array().map(|a| a.len()).unwrap_or(0);
+    let total = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| v["count"].as_u64())
+        .unwrap_or(0) as usize;
+
     let stamp = pchabit_datad::today_local() + " " + &stamp_hm();
     crate::update_setting_file("StickyNotesLastSync", serde_json::Value::String(stamp));
     Ok((imported, total))

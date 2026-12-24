@@ -11,7 +11,7 @@
 | 源码目录 | `E:\SYNC\My VS\PChabit` |
 | 发布输出 | `E:\SYNC\My VS\PChabit\publish`（4 个 exe + `Assets\`） |
 | 安装运行目录 | `D:\Tool\PChabit`（计划任务「PChabit 采集宿主」跑 `Shell\PChabitShell.exe --host`） |
-| 当前版本 | **4.12.61**（`rust/pchabit-shell/src/main.rs` 的 `const VERSION`；四处同步改，见第 2 节） |
+| 当前版本 | **4.12.92**（`rust/pchabit-shell/src/config.rs` 的 `VERSION`；四处同步改，见第 2 节） |
 | 技术栈 | **Rust**（cargo 1.9x，MSVC 链接器）+ Tauri 2 + WebView2 + rusqlite(bundled) + rust_xlsxwriter；无 .NET 依赖 |
 | 代码仓库 | `github.com/idleeyan/PChabit` |
 | 进程构成 | 生产只有两个进程：`PChabitShell.exe`（窗口+托盘+采集宿主）与 `pchabit-netd.exe`（内核采样） |
@@ -24,11 +24,13 @@
 | `rust/pchabit-collect` | 采集宿主：键鼠钩子、前台会话、网页会话(WS 8765)、磁盘、分钟桶、日汇总、清理、WebDAV 同步、建表 |
 | `rust/pchabit-netd` | 采样内核：进程网络(iphlpapi)、GPU(NVML)、系统总量，命名管道行协议 |
 | `rust/pchabit-datad` | 只读数据面 + 少量写命令：查询、分类、便签、`xlsx` 子命令 |
+| `rust/pchabit-notes-core` | 桌面/安卓共用的便签同步协议 v2：LWW 合并、删除墓碑、归档、时间戳/id（无第三方重依赖，可交叉编译到 Android） |
+| `mobile/pchabit-notes` | 安卓便签端（独立 Tauri 2 工程，包名 `com.idleeyan.pchabit.notes`）：局域网 WebDAV 同步 `pchabit_notes.json`，复用 notes-core；工具链脚本 `scripts/setup-android.ps1` 装到 `E:\android-toolchain` |
 
 ### 关键约束（硬性）
 
 1. **只 build 不算完成**：必须四个 crate 都 `cargo build --release`，再把产物拷进 `publish\` 并 Robocopy 到 `D:\Tool\PChabit`；用户跑的是 `D:\Tool\PChabit`，不是 `target\release`。
-2. **版本号四处联动**：`rust/pchabit-shell/src/main.rs` 的 `const VERSION`、`rust/pchabit-shell/Cargo.toml`、`rust/pchabit-shell/tauri.conf.json`、`rust/pchabit-collect/Cargo.toml`。`pchabit-netd` 与 `pchabit-datad` 的 `Cargo.toml` 仍是 `0.1.0`（不随产品版本走；要显示版本需另给 `--version`），改它们只会触发无意义的重建。
+2. **版本号四处联动**：`rust/pchabit-shell/src/config.rs` 的 `VERSION`、`rust/pchabit-shell/Cargo.toml`、`rust/pchabit-shell/tauri.conf.json`、`rust/pchabit-collect/Cargo.toml`。`pchabit-netd` 与 `pchabit-datad` 的 `Cargo.toml` 仍是 `0.1.0`（不随产品版本走；要显示版本需另给 `--version`），改它们只会触发无意义的重建。
 3. **改完要重启进程**：`Stop-Process PChabitShell,pchabit-netd` → `schtasks /run /tn "PChabit 采集宿主"`，否则跑的是旧内存镜像。
 4. **GitHub 与本地保持一致**：推送不稳时用 `-c http.sslBackend=openssl -c http.proxy= -c https.proxy= -c http.version=HTTP/1.1`，失败重试 3–4 次。
 
@@ -69,6 +71,8 @@
 | 低层钩子回调超时 | 键鼠统计某段整块为空、日志无异常 | 回调里别做耗时操作（`OpenProcess`/文件 IO/等锁）。Windows 按 `LowLevelHooksTimeout`（默认 300 ms）超时会**静默摘钩**；已改为守护线程缓存前台进程 + 钩子自愈（系统有输入但 180 s 无回调就重装） |
 | 落库失败丢增量 | 备份时段键鼠数偏少 | `input::flush` 写失败的行留在 pending 缓冲下一轮重试，别「先 drain 再写、失败就丢」 |
 | 网页「下行」整列 0 B | 网页访问排行看不到流量 | 下行靠「扩展上报的浏览器名 → 浏览器进程映像名」映射归因，**别写死 chrome/msedge/firefox**：豆包浏览器是 `Doubao.exe`、QQ 浏览器是 `QQBrowser.exe`；认不出时退回常见集合 |
+| 安卓 Kotlin 跨盘符增量崩溃 | `mobile/pchabit-notes` 构建时 Kotlin daemon 报 `this and base files have different roots`（E: 工程 vs C: cargo 源码），随后回退非 daemon | `gen/android/gradle.properties` 设 `kotlin.incremental=false`；重新 `tauri android init` 后要补回 |
+| 安卓 release 不能 HTTP / 未签名 | release 包默认明文占位符 false、且无 signingConfig 出 unsigned APK | `app/build.gradle.kts` 的 `usesCleartextTraffic` 置 true；签名读 `gen/android/keystore/keystore.properties`（密钥不入库，仅一份需备份）；详见 `mobile/pchabit-notes/README.md` |
 
 ---
 
@@ -76,6 +80,34 @@
 
 | 日期 | 版本 | 关键操作与结果 |
 |---|---|---|
+| 2026-12-25 | 4.12.92 | **游戏门户刷新至 24 项**：扫描 `E:\游戏相关` 12-16 之后真实改动，新增 4 个工程卡片——宗门志（Acension，CustomTraits v1.10.8 / CustomSword v1.5.0 / TraitExporter v1.5.0）、口袋修仙（修仙辑要 v1.9.2 等三 Mod）、50万亿粒沙（MOD v3，Mono.Cecil IL 注入）、刀塔传奇（英雄强度统计网页）；跑 `sync-data.cjs` 同步 projects.js / 独立门户 HTML / dist 首屏兜底，版本号四处联动并重建壳 |
+| 2026-12-18 | 4.12.91 | **壳工程结构重构第一、二批**：`main.rs` 拆出 `config.rs`（设置读写/日志/版本/通知）、`instance.rs`（单实例）、`note.rs`（桌面便签窗口）、`tray.rs`（主窗口+托盘）、`netprocs.rs`（网速浮窗）、`portal.rs`（外链/门户/关联项目）、`proxy.rs`（代理启停），2855 → 约 2150 行；`pub(crate) use` 重导出保持外部调用路径不变；版本号四处对齐（collect 由 4.12.89 补到 4.12.91）。本机缺 MSVC 链接器，改用 gnu target + llvm-mingw + rust-lld 自包含链接做 `cargo check`，0 错误。待续：payloads 与 apps/notes/categories/export/settings 命令域、datad/lib.rs |
+| 2026-12-17 | 4.12.89 | **修 WebDAV 便签同步三缺陷 + 安卓便签工程**：新增共享 crate `pchabit-notes-core`（LWW/删除墓碑/归档/时间戳，11 个单测）；datad 加 `notes_all_records`/`notes_apply_upserts`/`notes_sync_doc_json`/`notes_merge_remote_bytes`；重写 shell `backup::notes_sync`——旧逻辑跳过已存在 id 的远端修改、导出无墓碑致删除复活、archived 写死 0，均修复；新增 `mobile/pchabit-notes` Tauri 2 安卓端（五色/置顶/归档/删除/手动同步，明文 HTTP 仅局域网），JDK17+SDK35+NDK27 工具链装至 `E:\android-toolchain` |
+| 2026-12-17 | 4.12.88 | **模型对比加入 Ideogram 4.6 Dev（第 7 款）**：摘要页对比表/热度条/删减建议/脚注更新；完整报告 p1 总表加第 7 列（25 行齐 8 列，顺手补 Ming 缺失表头）+ 新增第 8B 章 `p5d_ideo.html` 并注册 `build.ps1`；重拼 v5 报告 1,252,400B（22 图自检通过）同步 `dist/pages/models-full.html`；口径：1818 为托管版 Precise Edit 非 Dev、Dev 无 AA、权重 NC 协议（<$1M 可商用）、24GB 门槛本机 8GB 不下载 |
+| 2026-12-17 | 4.12.87 | **游戏门户数据刷新至 20 项**：eu5 v0.20.4、vic3 v1.4.60 去兰芳化改名（修文档死链）、tfsz V1.3.1.0/修改器 v1.18.0、kh2 综合辅助 v1.0.0；新增 Slimetopia/PathOfBrokenBuilds/DeCubeMod；新增 `integrations/game-portal/sync-data.cjs` 单一数据源同步脚本（json→js/独立HTML/dist兜底）；编译期内嵌数据随版本重编 |
+| 2026-12-13 | 4.12.86 | **模型对比加入社区热度**：摘要页新增「二、社区热度」（热度总榜 + 四维分项表 + 口径）；完整报告新增第 10 章「社区与生态热度」（图 10-1 总榜 / 图 10-2 构成 / 本机社区产物），数据来源顺延为第 11 章；`models-full.html` 用 build.ps1 重拼（图表容器 20 → 22 个） |
+| 2026-12-12 | 4.12.85 | **修 Dock 多出一个「?」空图标**：`renderDock` 遇到 `{divider:true}` 只画线没 `return`，又生成一个无 icon/name 的空槽回退成「?」（老代码潜在问题，加分隔线才暴露）；补 `return` 后 3 槽 / 1 分隔线 / 无「?」 |
+| 2026-12-12 | 4.12.84 | **Dock 新增「快速便签」入口**：Dock 最前面加黄色便签槽，点击走新命令 `dock_new_note`（与托盘/`Ctrl+Alt+N` 同链路：建便签→错开落点→桌面便签→开窗），建完自动收起 Dock；入口由壳的 `with_quick_note` 注入 Dock 数据（缓存/刷新/推送三处），不改 AppDock 配置；`StickyNotesEnabled=false` 时不出现 |
+| 2026-12-12 | 4.12.82 | **模型对比页补全原报告 10 章**：v5 原报告整页打包为 `dist/pages/models-full.html`（1.23 MB / 20 表 / 309 行），页顶「打开完整报告 · 10 章」按钮打开全屏覆盖层（懒加载 iframe），补回 4.12.80 遗漏的 7 章（26 维参数、能力矩阵、Benchmark、硬件实测、逐模型档案、19 个可视化组件、选型建议、Ming 快照、数据来源） |
+| 2026-12-12 | 4.12.81 | **游戏门户 / 模型对比工程文件并入仓库**：迁入 `integrations/game-portal/`（21 文件）与 `integrations/models-report/`（93 文件），原目录 `E:\游戏相关\游戏门户`、`E:\work\模型对比报告` 已删除；`portal_data` 改用 `include_str!` 内嵌 `projects.json`，不再依赖外部路径 |
+| 2026-12-12 | 4.12.80 | **新增「模型对比」页**：合并本地模型对比项目，六款模型（含 Ming-Image 0.2）+ 本机 51 个权重文件，统一字段格式；静态数据不查库，导航入口位于「关联项目」下方 |
+| 2026-12-11 | 4.12.79 | **门户数据运行时读盘**：新增 `portal_data` 读 `E:\游戏相关\游戏门户\projects.json`（页面内置数据仅作回落），以后改门户不用重编；数据刷新补上缺失的**文明6**条目、烽沙改「网页版+服务端脚本」、骑砍2 补 FireControl 5.5.0，17 条全加 `updated` 字段，两个页面的卡片都显示「资料更新」日期 |
+| 2026-12-11 | 4.12.78 | **新入口「游戏门户」+ Dock 卡死修复**：导航新增 `portal` 页（`dist/pages/portal.html`，数据与 `E:\游戏相关\游戏门户` 同源，封面随 dist 打包在 `pages/portal-assets/`），新增 `open_path`（只放行 `E:\游戏相关`/`E:\Game`/`E:\SYNC` 三棵子树）与 `portal_ping`（TCP 600ms）两个命令，`open_url` 放行 `steam://`；Dock 建窗加 `WS_EX_NOACTIVATE/TOOLWINDOW` 并给全屏判定加防抖（固定 741 次 show/hide 风暴），Dock 六个同步命令全改 `async + spawn_blocking`，`work_area` 改用 `GetDpiForWindow` 不再问 `primary_monitor`，建窗加锁修双窗口，`log_line` 8 MB 轮转 |
+| 2026-12-02 | 4.12.77 | **切换关系节点时长显示修复**：桑基图节点缺 `value` 字段，tooltip 恒显示「使用时长: 0 分钟」；补 `value: n.value` 后恢复正常 |
+| 2026-12-02 | 4.12.76 | **修正使用时间小时分布与切换口径**：跨小时会话按真实覆盖切分（修「0 点 205 分钟」）；首页查询列索引错位（误读 EndTime 当 StartTime）；`AppSwitches` 改为只算进程变化且间隔 ≤30 秒；自身进程过滤 `pchabit-shell` → `pchabitshell` |
+| 2026-12-01 | 4.12.75 | **关联项目升为一级入口**：左侧导航底部新增「关联项目」，独立页 `projects.html` 用卡片展示四个项目的 44px 图标/说明/启动按钮；该页不查库，自动刷新跳过 || 2026-12-01 | 4.12.74 | **关联项目入口加程序图标**：`project_icons` 按 exe 路径取 20px 图标（无需运行），设置页四行项目名称前显示 logo，取不到回退首字母；`launch_project` 与图标共用白名单 |
+| 2026-11-30 | 4.12.73 | Dock 全屏检测轮询 80ms → 40ms，全屏切换瞬间最多残留 40ms |
+| 2026-11-30 | 4.12.72 | **全屏游戏/视频不干扰**：`SHQueryUserNotificationState` + 无边框覆盖整屏双判据；全屏时整个 Dock 隐藏（不留 3px）、不建窗、跳过光标监控与 hover；退出全屏自动恢复；普通最大化窗口不误判 |
+| 2026-11-30 | 4.12.71 | **修点击 Dock 卡死**：`dock_launch` 原为同步命令跑在主线程，点 PChabit 时 `focus_existing` 命中 Dock 自身窗口并重入窗口消息导致未响应；改为后台线程执行、focus 跳过本进程窗口，目标是 PChabit 时直接打开主窗口；补全链路日志 |
+| 2026-11-30 | 4.12.70 | **修应用详情键鼠统计**：`Date` 列（`YYYY-MM-DD 00:00:00`）与带小数秒的查询边界直接字符串比较，起始日被排除——「今日」恒为 0、7 天少算首日；改为 `substr(Date,1,10)` 比较。KPI 同时显示「键 / 击」并标注所选范围累计 |
+| 2026-11-30 | 4.12.69 | **融入 AppDock 桌面 Dock**：新增 `dockwin.rs` 与 `pages/dock.html`，透明置顶窗口常驻桌面；条目/图标来自 AppDock 3.10.1 的 `--dockjson`，配置共用 `%APPDATA%\AppDock\config.json` 的 `dock` 段；支持四边停靠、自动隐藏、悬停放大、运行圆点、单击启动或切窗、右键回主窗；顶栏新增「桌面 Dock」开关；headless 也显示 |
+| 2026-11-30 | 4.12.68 | **顶栏新增「结束代理」**：调用超级启动板 2.2.8 的 `sl-cli down` 停止当前内核（与面板「停止」同一套 `CoreManager::stop` 清理），没有运行中的内核也返回成功；前端 10 秒超时兜底，结束后刷新下拉的「运行中」标记 |
+| 2026-11-30 | 4.12.67 | **应用名统一带图标**：新增公共 `pages/appicon.js`（批量 `app_icons` + 进程名缓存 + 首字母占位），全局 `.ico` 样式；仪表盘两表、时间线泳道、键鼠排行、网络流量、进程网速浮窗、分类详情弹层、详情页标题全部补图标；饼图（按应用）图例/提示与桑基图节点/提示也带图标；数据层给仪表盘 Top、时间线、饼图补 `processName`，解决显示名取不到 exe 图标 |
+| 2026-11-30 | 4.12.66 | **修复启动代理卡住 + 内核选择**：顶栏新增内核下拉（`proxy_cores` → `sl-cli cores`），`start_proxy` 支持指定 `--core`；前端 20 秒超时兜底，失败/超时恢复按钮；配合 SuperLauncher 2.2.7 的轻量 `up` |
+| 2026-11-30 | 4.12.65 | **顶栏代理快捷入口**：新增「启动代理」按钮调用 `sl-cli up`（后台分离启动默认内核，已在运行直接返回）与「超级启动板」按钮；新增 `start_proxy` 命令，路径可用 `PCHABIT_SLCLI` 覆盖 |
+| 2026-11-30 | 4.12.64 | **ComfyUI 启动器更名**：关联项目显示名改为「ComfyUI天问启动器」，可执行文件路径不变 |
+| 2026-11-30 | 4.12.63 | **关联项目补齐超级启动板**：设置页「关联项目」新增 `E:\Proxy\publish\rust-win-x64\SuperLauncher.exe`，`launch_project` 白名单加 `superlauncher` |
+| 2026-11-30 | 4.12.62 | **四个自研项目互通**：设置页新增「关联项目」，一键启动 AppDock / PictureButler / ComfyUI 启动器；新增 `launch_project(target)` 命令（白名单 + `ShellExecuteW` + 工作目录），并把 `open_url` 的 `ShellExecuteW` 抽成模块级 `shell_execute` 复用 |
 | 2026-11-29 | 4.12.60 | **修偶发整壳崩溃 0xc0000409**：`pchabit-collect/src/input.rs` 的 `norm_proc` 用 `t[t.len()-4..]` 按字节切字符串判断 `.exe`，进程名含中文时切在字符中间 panic，`panic=abort` 把整个壳带崩（11-28~11-29 共 4 次，偏移固定 0x301485）。改为 `as_bytes()` 先比尾部 4 字节再切，与 datad 的 `normalize_process_name` 一致 |
 | 2026-11-24 | 4.12.58 | **左侧导航收尾**：`分类管理`/`设置`/`数据管理`从主导航挪到底部固定分组（`spacer` 撑到底 + `margin-top 14px` + `padding-top 12px` + 上边框），与上方 10 项主导航隔开一段距离，版本号/状态行仍在最底；切换逻辑按 `nav button` 统一绑定，不受影响 |
 | 2026-11-24 | 4.12.57 | **网页页下行修 0 B + 站点图标**：`web_json` 的浏览器进程白名单原本写死 `chrome/msedge/firefox`，本机豆包浏览器（`Doubao.exe`）整段不归因，排行「下行」全是 0 B；改为按查询期内实际出现的 `WebSessions.Browser` 映射到进程名（豆包→doubao、QQ→qqbrowser、360→360se/360chrome、夸克→quark、Chromium→chrome/chromium），认不出再退回常见集合。同时把 `WebSessions.Favicon` 接出来，域名排行与最近访问都带站点图标（加载失败隐藏）。实测：steambk 62.2 MB / gamer520 60.1 MB / bilibili 67.6 MB，265 条最近记录 176 条有图标 |
@@ -246,3 +278,4 @@ enderDetail 绘制函数被 window.renderDetail（列表入口）覆盖 → 改�
 - 修复 BUG → 写 `CHANGELOG.md`，再追加本文件「历史记录」一行
 - 每次发布 → 更新本文件「当前版本」
 - 新增数据库表 → 只改 `rust/pchabit-collect/src/schema.sql`
+

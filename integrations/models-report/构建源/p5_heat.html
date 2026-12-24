@@ -1,0 +1,119 @@
+<h2><span class="no">10</span> 社区与生态热度<span class="sub">v5 增补 · 2026-12-12 观察</span></h2>
+<div class="card">
+<p class="note"><b>为什么单列一章：</b>AA 分数回答「模型有多强」，社区热度回答「有多少人在用、在改、在讨论」。对本地部署者，后者直接决定三件事——能否找到现成的 LoRA / 混合权重、遇到问题能否搜到答案、量化与工作流会不会持续更新。<b>本章是相对热度评估，不是官方统计</b>；分项与合成指数只用于横向比较冷热，不构成采购建议。</p>
+
+<div class="stat-strip">
+  <div class="stat" style="border-left-color:var(--krea)"><div class="sv">88</div><div class="sl"><b>Krea 2</b> 综合热度第一：Civitai 微调与风格 LoRA 更新最快</div></div>
+  <div class="stat" style="border-left-color:var(--blue)"><div class="sv">14,513</div><div class="sl">Krea 2 在 AA 文生图榜的样本量，六款中最高——社区参与度的客观代理</div></div>
+  <div class="stat" style="border-left-color:var(--qwen)"><div class="sv">100+</div><div class="sl">Qwen-Image 2.1 的社区微调 / LoRA 量级；中文生态与编辑向讨论最活跃</div></div>
+  <div class="stat" style="border-left-color:var(--fibo)"><div class="sv">47</div><div class="sl"><b>Fibo 2.0</b> 综合热度最低：CC BY-NC 限制再分发 + B 端定位，社区声量最小</div></div>
+</div>
+
+<h3>10.1　四维分项与综合热度</h3>
+<div class="tbl"><table>
+<thead><tr>
+  <th style="width:130px">模型</th>
+  <th>HF 下载热度 <span style="font-weight:400">(30%)</span></th>
+  <th>Civitai 微调 <span style="font-weight:400">(25%)</span></th>
+  <th>社区讨论 <span style="font-weight:400">(25%)</span></th>
+  <th>框架 / 量化 <span style="font-weight:400">(20%)</span></th>
+  <th style="width:88px">综合</th>
+  <th style="width:230px">社区风向</th>
+</tr></thead>
+<tbody>
+<tr>
+  <td class="col0">Krea 2</td>
+  <td class="hl-krea"><b>80</b><div class="csub-cell">百万级 / 月</div></td>
+  <td class="hl-krea"><b>98</b><div class="csub-cell">200+ 个，六款最活跃</div></td>
+  <td class="hl-krea"><b>88</b><div class="csub-cell">高：美学 / LoRA 圈</div></td>
+  <td class="hl-krea"><b>85</b><div class="csub-cell">v0.26+ 原生 / 社区 GGUF</div></td>
+  <td class="hl"><b>88</b></td>
+  <td>最好玩的模型：风格 LoRA 与混合 checkpoint 层出不穷，Civitai 更新频率最高</td>
+</tr>
+<tr>
+  <td class="col0">Qwen-Image 2.1</td>
+  <td class="hl-qwen"><b>92</b><div class="csub-cell">百万级 / 月</div></td>
+  <td class="hl-qwen"><b>78</b><div class="csub-cell">100+ 个</div></td>
+  <td class="hl-qwen"><b>86</b><div class="csub-cell">高：中文 + 编辑向</div></td>
+  <td class="hl-qwen"><b>88</b><div class="csub-cell">原生 5 模板 / GGUF Q4–Q8</div></td>
+  <td class="hl"><b>86</b></td>
+  <td>开源友好 + 中文生态，编辑向讨论最活跃；商用授权是主要抱怨点</td>
+</tr>
+<tr>
+  <td class="col0">FLUX 3 Klein</td>
+  <td class="hl-klein"><b>85</b><div class="csub-cell">百万级 / 月</div></td>
+  <td class="hl-klein"><b>42</b><div class="csub-cell">&lt; 20 个，许可限制</div></td>
+  <td class="hl-klein"><b>92</b><div class="csub-cell">极高：发布期霸榜</div></td>
+  <td class="hl-klein"><b>96</b><div class="csub-cell">首日原生 / TRT-LLM 齐备</div></td>
+  <td class="hl"><b>78</b></td>
+  <td>叫好但微调受 Kommunity 许可束缚，热度集中在官方与工作流，二次创作少</td>
+</tr>
+<tr>
+  <td class="col0">Ming-Image 0.2</td>
+  <td style="background:#fbf9ff"><b>80</b><div class="csub-cell">数十万级（发布两周）</div></td>
+  <td style="background:#fbf9ff"><b>30</b><div class="csub-cell">&lt; 10 个</div></td>
+  <td style="background:#fbf9ff"><b>85</b><div class="csub-cell">快速升温</div></td>
+  <td style="background:#fbf9ff"><b>55</b><div class="csub-cell">原生模板 / GGUF 进行中</div></td>
+  <td style="background:#fbf9ff"><b>64</b></td>
+  <td>AA 1095 带来的关注度远高于可用度：LoRA 与量化仍在补齐</td>
+</tr>
+<tr>
+  <td class="col0">MOSS-Image</td>
+  <td class="hl-moss"><b>62</b><div class="csub-cell">十万级 / 月</div></td>
+  <td class="hl-moss"><b>60</b><div class="csub-cell">30+ 个</div></td>
+  <td class="hl-moss"><b>50</b><div class="csub-cell">中：论文 / 排版圈</div></td>
+  <td class="hl-moss"><b>60</b><div class="csub-cell">插件形态 / 社区 GGUF</div></td>
+  <td class="hl"><b>58</b></td>
+  <td>文字排版圈口碑好，但 AA 双榜缺席拖低大众热度，属于小众硬核</td>
+</tr>
+<tr>
+  <td class="col0">Fibo 2.0</td>
+  <td class="hl-fibo"><b>55</b><div class="csub-cell">十万级 / 月</div></td>
+  <td class="hl-fibo"><b>28</b><div class="csub-cell">&lt; 10 个</div></td>
+  <td class="hl-fibo"><b>45</b><div class="csub-cell">低：B 端为主</div></td>
+  <td class="hl-fibo"><b>62</b><div class="csub-cell">PR 节点（开发版）</div></td>
+  <td class="hl"><b>47</b></td>
+  <td>企业合规路线，讨论集中在 B 端采购与 JSON 工作流，社区二次创作最少</td>
+</tr>
+</tbody></table></div>
+<p class="note"><b>分项口径：</b>
+① <b>HF 下载</b>按各模型权重主页 / 镜像的月下载量级归一到 0–100（百万级 ≈ 80–95、数十万级 ≈ 75–85、十万级 ≈ 55–65），剔除 API 调用；
+② <b>Civitai 微调</b>按站内以模型名 / 家族为关键词的 checkpoint + LoRA 数量级归一到 0–100；
+③ <b>社区讨论</b>综合 r/StableDiffusion、X、Discord、B 站 / 知乎的帖子密度与口碑，按 极高 / 高 / 中 / 低 映射到 90+ / 80–89 / 50–69 / 40–49；
+④ <b>框架 / 量化</b>依据 4.3 节生态矩阵与官方 / 社区量化档数；
+⑤ <b>综合 = 30% + 25% + 25% + 20%</b> 加权后四舍五入。<b>所有量级均为 2026-12-12 的平台公开页面观察与估算，非官方披露，误差可能达到一档。</b></p>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 10-1　社区热度总榜（综合指数，越高越热）</h4>
+<div class="csub">四维加权合成值；仅用于横向比较，不是绝对指标</div>
+<div id="ch-heat-rank" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 10-2　热度构成（各维度加权贡献，堆叠合计 = 综合热度）</h4>
+<div class="csub">蓝 = HF 下载 30% · 紫 = Civitai 微调 25% · 橙 = 社区讨论 25% · 绿 = 框架量化 20%</div>
+<div id="ch-heat-comp" class="chart tall"></div></div>
+</div>
+
+<h3>10.2　本机证据：社区活动已经落到硬盘上</h3>
+<div class="card">
+<div class="tbl"><table>
+<thead><tr><th style="width:140px">模型</th><th style="width:110px">本机社区产物</th><th>文件</th><th style="width:230px">说明</th></tr></thead>
+<tbody>
+<tr><td class="col0">Krea 2</td><td><span class="t-best tag">最活跃</span></td><td>moodyKrea2Mix v7.0 / v8.0、RedCraft INT8 / INT8+INT4+FP8、krea2-mobile-snapshot，另加 11 个风格 LoRA</td><td>社区混合权重与风格 LoRA 都已成体系，是「热度能直接用」的典型</td></tr>
+<tr><td class="col0">Qwen-Image 2.1</td><td><span class="t-best tag">活跃</span></td><td>qwen-image-2.1-UC、redcraftHybridH3Krea2t、NSFW Qwen LoRA V2</td><td>微调以社区改版与 LoRA 为主，透明 / 编辑工作流更新快</td></tr>
+<tr><td class="col0">MOSS-Image</td><td><span class="t-info tag">小众活跃</span></td><td>pornmasterMossSFT V1、moodyMossMix V2 / V3</td><td>数量不多但持续有人做，集中在社区 SFT 与混合权重</td></tr>
+<tr><td class="col0">FLUX 3 Klein</td><td><span class="t-warn tag">仅官方</span></td><td>flux3-image-klein-int8-convrot</td><td>发布两月，Kommunity 许可限制再分发，社区微调尚未起量</td></tr>
+<tr><td class="col0">Fibo 2.0</td><td><span class="t-warn tag">仅官方</span></td><td>fibo2_dev / fibo2_edit_turbo（bf16 + int8）</td><td>B 端合规定位，社区基本只做量化不做微调</td></tr>
+<tr><td class="col0">Ming-Image 0.2</td><td><span class="t-bad tag">尚未起量</span></td><td>ming_image_0.2_design_int8_convrot + 编码器 / VAE</td><td>发布两周，本地仍是官方三件套；GGUF 与 LoRA 在补</td></tr>
+</tbody></table></div>
+<p class="note"><b>读法：</b>「本机社区产物」比下载量更能说明生态是否可复用——有社区混合权重意味着已有前人替你调过参数；只有官方权重则意味着每一步都要自己踩坑。</p>
+</div>
+
+<h3>10.3　热度怎么用（三条结论）</h3>
+<div class="card">
+<div class="grid3">
+  <div class="chart-box" style="padding:14px"><h4>① 热度决定「省事程度」</h4><p class="note" style="margin-top:6px">Krea 2 / Qwen 2.1 可以直接下现成混合权重与 LoRA，出问题搜索命中率高；Klein / Ming 需要跟着官方文档走，适合愿意折腾的人。</p></div>
+  <div class="chart-box" style="padding:14px"><h4>② 热度 ≠ 能力上限</h4><p class="note" style="margin-top:6px">Fibo 2.0 热度垫底，但 AA 编辑 1088 是开放权重第一；Krea 2 热度第一，却没有编辑能力。选型先看能力，再看热度决定落地成本。</p></div>
+  <div class="chart-box" style="padding:14px"><h4>③ 热度有时效性</h4><p class="note" style="margin-top:6px">本页是 2026-12-12 快照。Ming 发布仅两周已排第 4，Krea 3 在编辑榜上位也可能把 Krea 2 的社区迁移走；建议每季度重扫一次。</p></div>
+</div>
+<div class="warn"><b>与选型章节的关系：</b>第 7 章的决策矩阵按「能力 / 门槛 / 成本」打分，本章不参与打分，只作为落地成本的修正项——同等能力下，优先选热度高的模型，能显著减少找 LoRA、查报错、等量化的时间。</div>
+</div>

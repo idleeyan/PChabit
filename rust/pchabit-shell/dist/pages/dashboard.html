@@ -5,6 +5,7 @@
 <title>PChabit 仪表盘</title>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 <style>
   .row { display:grid; grid-template-columns:1.12fr .88fr; gap:var(--gap); align-items:start; }
   .row > div { display:flex; flex-direction:column; gap:var(--gap); }
@@ -113,6 +114,15 @@
   }
   function n0(v) { return (v == null ? '—' : Math.round(v) + '%'); }
 
+  // 应用名单元格：图标 + 名称（图标由 shell 从 exe 提取，缺图时首字母占位）
+  function nameCell(cls, proc, label) {
+    var td = el('td', cls);
+    PCIcons.add(td, proc, label);
+    td.appendChild(document.createTextNode(label || proc || '—'));
+    return td;
+  }
+
+  var LAST_DASH = null;
   var HW_HOURS = [];
   window.addEventListener('resize', function () { drawHardware(HW_HOURS); });
 
@@ -239,6 +249,7 @@
   }
 
   function renderDashboard(d) {
+    LAST_DASH = d;
     if (!d || d.ok === false) {
       document.getElementById('meta').textContent = '读取失败：' + ((d && d.error) || '未知错误');
       return 'error';
@@ -294,7 +305,7 @@
     }
     apps.forEach(function (a) {
       var tr = document.createElement('tr');
-      tr.appendChild(el('td', 'nm', a.name));
+      tr.appendChild(nameCell('nm', a.processName || a.name, a.name));
       tr.appendChild(el('td', 'r', fmtM(a.minutes)));
       var tdS = el('td', 'r', (a.share || 0).toFixed(1) + '%');
       var bar = el('div', 'pbar');
@@ -388,13 +399,23 @@
     }
     hwApps.forEach(function (a) {
       var tr = document.createElement('tr');
-      tr.appendChild(el('td', 'nm', a.displayName || a.processName || '—'));
+      tr.appendChild(nameCell('nm', a.processName, a.displayName || a.processName));
       tr.appendChild(el('td', 'r', n0(a.cpuLoadAvg)));
       tr.appendChild(el('td', 'r', n0(a.gpuLoadAvg)));
       tr.appendChild(el('td', 'r', a.gpuTempMax == null ? '—' : a.gpuTempMax.toFixed(0) + '°'));
       tr.title = (a.processName || '') + ' · 重叠 ' + Math.round(a.overlapMinutes || 0) +
         ' 分钟 · 样本 ' + (a.sampleCount || 0);
       ha.appendChild(tr);
+    });
+
+    // 图标异步补齐后再渲染一次；PCIcons 只请求新进程，不会重复回调
+    var procs = [];
+    apps.forEach(function (a) { if (a.processName) procs.push(a.processName); });
+    hwApps.forEach(function (a) { if (a.processName) procs.push(a.processName); });
+    PCIcons.load(procs, function () {
+      if (LAST_DASH) {
+        try { renderDashboard(LAST_DASH); } catch (e) { }
+      }
     });
 
     return 'ok: ' + fmtM(d.totalMinutes) + ' / ' + d.appCount + ' 应用 / ' +

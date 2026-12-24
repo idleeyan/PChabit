@@ -14,7 +14,11 @@
     padding:5px 0; border-bottom:1px solid var(--divider); }
 .row:last-child { border-bottom:0; }
 .k { color:var(--dim); font-size:11.5px; min-width:0; }
-.k .name { color:var(--text); }
+.k .name { color:var(--text); display:inline-flex; align-items:center; gap:8px; }
+.plogo { width:20px; height:20px; flex:none; border-radius:4px; object-fit:contain; }
+.plogo.ph { display:inline-flex; align-items:center; justify-content:center;
+  background:var(--surface-3); border:1px solid var(--border); color:var(--dim);
+  font-size:11px; font-weight:600; }
 .k .raw { display:block; color:var(--mute); font-size:11.5px; }
 .ctl { justify-self:end; display:flex; align-items:center; gap:6px; }
 .st { color:var(--mute); font-size:11.5px; min-height:14px; text-align:right; grid-column:1 / -1; margin:-2px 0 2px; }
@@ -505,6 +509,93 @@ section.collapsed > h2 em::after { content:' · 已折叠'; color:var(--mute); }
     grid.appendChild(s);
   }
 
+  /// 关联项目：一键启动同机部署的自研项目（AppDock / PictureButler / ComfyUI天问启动器 / 超级启动板）
+  function projectsSection(grid) {
+    var s = document.createElement('section');
+    var h = document.createElement('h2');
+    h.textContent = '关联项目';
+    var em = document.createElement('em');
+    em.textContent = '我的项目';
+    h.appendChild(em);
+    s.appendChild(h);
+
+    var projects = [
+      ['appdock', 'AppDock', '桌面 Dock 启动器'],
+      ['picturebutler', 'PictureButler', '图片批量处理'],
+      ['comfyui', 'ComfyUI天问启动器', 'ComfyUI 环境启动'],
+      ['superlauncher', '超级启动板', '代理软件启动']
+    ];
+    var logoSlots = [];
+    projects.forEach(function (p) {
+      var r = document.createElement('div');
+      r.className = 'row';
+      var k = document.createElement('div');
+      k.className = 'k';
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      // 先用首字母占位，图标取到后原地替换，避免布局跳动
+      var ph = document.createElement('span');
+      ph.className = 'plogo ph';
+      ph.textContent = p[1].charAt(0).toUpperCase();
+      nm.appendChild(ph);
+      var tx = document.createElement('span');
+      tx.textContent = p[1];
+      nm.appendChild(tx);
+      logoSlots.push({ id: p[0], ph: ph });
+      var raw = document.createElement('span');
+      raw.className = 'raw';
+      raw.textContent = p[2];
+      k.appendChild(nm);
+      k.appendChild(raw);
+      var ctl = document.createElement('div');
+      ctl.className = 'ctl';
+      var st = document.createElement('span');
+      st.className = 'st';
+      st.style.minHeight = '0';
+      var btn = document.createElement('button');
+      btn.className = 'smallbtn';
+      btn.textContent = '启动';
+      btn.addEventListener('click', function () {
+        var inv = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+        if (!inv) { st.className = 'st err'; st.textContent = 'IPC 不可用'; return; }
+        btn.disabled = true;
+        st.className = 'st';
+        st.textContent = '正在启动…';
+        inv('launch_project', { target: p[0] }).then(function (name) {
+          st.className = 'st ok';
+          st.textContent = '已启动 ' + name;
+        }).catch(function (e) {
+          st.className = 'st err';
+          st.textContent = String((e && e.message) || e);
+        }).finally(function () { btn.disabled = false; });
+      });
+      ctl.appendChild(st);
+      ctl.appendChild(btn);
+      r.appendChild(k);
+      r.appendChild(ctl);
+      s.appendChild(r);
+    });
+    // 程序图标（logo）：按 exe 路径取，程序没运行也能拿到
+    var inv = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+    if (inv) {
+      inv('project_icons').then(function (m) {
+        var icons = m || {};
+        logoSlots.forEach(function (slot) {
+          var url = icons[slot.id];
+          if (!url) return;
+          var img = new Image();
+          img.className = 'plogo';
+          img.src = url;
+          img.alt = '';
+          if (slot.ph.parentNode) slot.ph.parentNode.replaceChild(img, slot.ph);
+        });
+      }).catch(function () { });
+    }
+
+    makeCollapsible(s, '关联项目');
+    grid.appendChild(s);
+  }
+
   function render(d) {
     if (!d) return 'error: no data';
     var pathEl = document.getElementById('path');
@@ -531,6 +622,7 @@ section.collapsed > h2 em::after { content:' · 已折叠'; color:var(--mute); }
 
     var others = items.filter(function (i) { return !used[i.key]; });
     if (others.length) section('其他', others, grid);
+    projectsSection(grid);
     aboutSection(grid, d);
 
     return 'ok: ' + items.length + ' 项 / ' + grid.children.length + ' 组';

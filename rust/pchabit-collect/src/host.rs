@@ -679,9 +679,11 @@ fn app_loop(ctx: Arc<Ctx>) {
                 // 自家进程与任务栏小窗这类「工具窗」不能算前台应用：
                 // 只读模式下 WPF 常驻，任务栏小窗（无标题、极扁）会抢到前台，
                 // 之前会把会话一直粘在 PChabit.exe 上，导致整段时间没有切段。
+                // 注意：发布进程名是 PChabitShell（无连字符），小写后为 "pchabitshell"；
+                // 之前写成 "pchabit-shell" 永远匹配不上，自身窗口会被记成应用并污染切换关系。
                 let own = matches!(
                     proc_stem.to_ascii_lowercase().as_str(),
-                    "pchabit" | "pchabit-shell" | "pchabit-collect" | "pchabit-netd"
+                    "pchabit" | "pchabitshell" | "pchabit-shell" | "pchabit-collect" | "pchabit-netd"
                 );
                 let tool_window = title.trim().is_empty() && h < 120.0;
                 if own || tool_window {

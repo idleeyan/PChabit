@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider 可共享路径。更新安装会把 APK 统一复制到框架内部 getCacheDir()，
+  由 cache-path 覆盖；其余标签用于兼容 Tauri/系统可能返回的外部缓存与文件目录，
+  全部以 "." 开放各自根目录，避免 getUriForFile 报 "Failed to find configured root"。
+  各 name 仅需在本文件内唯一。
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+  <cache-path name="cache_root" path="." />
+  <files-path name="files_root" path="." />
+  <external-cache-path name="ext_cache_root" path="." />
+  <external-files-path name="ext_files_root" path="." />
+  <external-path name="external_root" path="." />
+</paths>

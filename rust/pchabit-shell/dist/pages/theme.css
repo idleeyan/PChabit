@@ -201,6 +201,29 @@ tbody tr:last-child td { border-bottom: 0; }
 .nm { color: var(--name-color); }
 .empty { color: var(--mute); padding: 10px 2px; }
 
+/* ---------- 应用图标（4.12.67） ---------- */
+/* 所有「应用名前面带图标」的位置共用；页面可按需覆盖宽高。 */
+.ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 3px;
+  object-fit: contain;
+  vertical-align: -3px;
+}
+.ico.ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.nm > .ico { margin-right: 6px; }
+
 /* ---------- 按钮 ---------- */
 .btn {
   appearance: none;

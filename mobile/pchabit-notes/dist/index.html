@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>PChabit 便签</title>
+<style>
+  :root{
+    --bg:#14161c; --panel:#1e222b; --panel2:#262b36; --line:#333a47;
+    --txt:#f3f5f8; --sub:#aab3c2; --accent:#4f8cff; --accent-d:#2f66d8;
+    --ok:#2fbf71; --warn:#ffb020; --err:#ff5d6c;
+    --yellow:#ffe98a; --yellow-b:#e6c33d;
+    --green:#cdf0b4;  --green-b:#79c24a;
+    --pink:#ffc9de;   --pink-b:#ec7fae;
+    --blue:#cfe4ff;   --blue-b:#66a3e8;
+    --purple:#e4d6ff; --purple-b:#a586e0;
+    --ink:#2c2615;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--txt);
+    font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  header{
+    flex:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background:linear-gradient(135deg,#1b2130,#171a22);
+    border-bottom:1px solid var(--line);
+  }
+  .top{display:flex;align-items:center;gap:10px}
+  .title{font-size:19px;font-weight:800;letter-spacing:.5px;flex:1}
+  .title small{display:block;font-size:11px;font-weight:600;color:var(--sub);margin-top:1px}
+  .iconbtn{
+    width:40px;height:40px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font-size:18px;cursor:pointer;
+    display:grid;place-items:center;flex:0 0 auto;
+  }
+  .iconbtn:active{transform:scale(.94)}
+  .iconbtn.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .syncbar{margin-top:9px;font-size:12px;color:var(--sub);display:flex;align-items:center;gap:7px;min-height:18px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--sub);flex:0 0 auto}
+  .dot.ok{background:var(--ok)} .dot.busy{background:var(--warn);animation:pulse 1s infinite}
+  .dot.err{background:var(--err)}
+  @keyframes pulse{50%{opacity:.35}}
+  .syncbar button{
+    margin-left:auto;background:none;border:none;color:var(--accent);
+    font-size:12px;font-weight:700;padding:2px 4px;cursor:pointer;
+  }
+  .search{margin-top:9px}
+  .search input{
+    width:100%;height:38px;border-radius:11px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);padding:0 13px;font-size:14px;outline:none;
+  }
+  .search input:focus{border-color:var(--accent)}
+
+  main{flex:1 1 auto;overflow-y:auto;padding:12px 12px 96px;-webkit-overflow-scrolling:touch}
+  /* 方案一：瀑布流（高度随内容，默认保留） */
+  .masonry{column-width:168px;column-gap:10px}
+  /* 方案二：固定尺寸格子（每张卡片等宽等高，长文截断，点开看全文） */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .grid .note{
+    margin:0;height:172px;display:flex;flex-direction:column;overflow:hidden;
+  }
+  .grid .note .content{
+    flex:1 1 auto;min-height:0;overflow:hidden;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;
+  }
+  .grid .note .meta{flex:0 0 auto}
+  .note{
+    break-inside:avoid;margin:0 0 10px;border-radius:14px;padding:11px 12px 9px;
+    color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.28);cursor:pointer;
+    border:1.5px solid rgba(0,0,0,.08);position:relative;
+  }
+  .note.pinned{box-shadow:0 0 0 2px rgba(255,176,32,.55),0 4px 12px rgba(0,0,0,.32)}
+  .note .content{white-space:pre-wrap;word-break:break-word;font-size:14.5px;font-weight:600;line-height:1.5}
+  .note .meta{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;opacity:.72;font-weight:700}
+  .note .meta .pin{margin-left:auto;border:none;background:rgba(0,0,0,.12);border-radius:8px;
+    width:28px;height:24px;font-size:13px;cursor:pointer;color:inherit}
+  .note .meta .pin.on{background:rgba(0,0,0,.28)}
+  .empty{text-align:center;color:var(--sub);padding:70px 20px;font-size:14px}
+  .empty .big{font-size:46px;margin-bottom:12px;opacity:.8}
+
+  .fab{
+    position:fixed;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));
+    width:60px;height:60px;border-radius:19px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent-d));color:#fff;
+    font-size:30px;font-weight:300;box-shadow:0 10px 24px rgba(47,102,216,.5);z-index:20;
+  }
+  .fab:active{transform:scale(.93)}
+
+  .mask{
+    position:fixed;inset:0;background:rgba(8,10,14,.62);z-index:30;
+    opacity:0;pointer-events:none;transition:opacity .18s;
+  }
+  .mask.show{opacity:1;pointer-events:auto}
+  /* 全屏编辑器：仅一条紧凑操作栏 + 占满剩余空间的输入区 */
+  .sheet{
+    position:fixed;inset:0;z-index:31;background:var(--panel);
+    padding:0 12px calc(10px + env(safe-area-inset-bottom));
+    transform:translateY(100%);transition:transform .22s ease;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .sheet.show{transform:translateY(0)}
+  .editor-bar{
+    display:flex;align-items:center;gap:8px;flex:0 0 auto;
+    padding:calc(6px + env(safe-area-inset-top)) 2px 10px;
+  }
+  .eb-title{
+    flex:1 1 auto;min-width:0;font-size:16px;font-weight:800;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;
+  }
+  .eb-icon{
+    width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font-size:18px;cursor:pointer;
+    display:grid;place-items:center;flex:0 0 auto;padding:0;line-height:1;
+  }
+  .eb-icon:active{transform:scale(.93)}
+  .eb-icon.on{background:rgba(255,176,32,.22);border-color:var(--warn);color:var(--warn)}
+  .eb-icon.confirm{background:#5c2733;border-color:var(--err);color:#fff;animation:pulse 1s infinite}
+  .eb-save{
+    height:42px;padding:0 20px;border-radius:12px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent-d));color:#fff;
+    font-size:15.5px;font-weight:800;flex:0 0 auto;
+  }
+  .eb-save:active{transform:scale(.96)}
+  .sheet textarea{
+    flex:1 1 auto;min-height:0;width:100%;resize:none;border-radius:14px;border:1px solid var(--line);
+    background:var(--bg);color:var(--txt);padding:16px;font-size:16.5px;line-height:1.62;outline:none;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  .sheet textarea:focus{border-color:var(--accent)}
+  .row{display:flex;gap:10px;align-items:center;margin-top:9px;flex:0 0 auto}
+  .btn{
+    flex:1;height:50px;border-radius:14px;border:1px solid var(--line);cursor:pointer;
+    font-size:16px;font-weight:800;background:var(--panel2);color:var(--txt);
+  }
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-d));border-color:transparent}
+  .btn.danger{background:#3a1d24;border-color:#5c2733;color:#ff9aa6;flex:0 0 118px}
+  .btn:active{transform:scale(.98)}
+  .hint{font-size:11.5px;color:var(--sub);margin:9px 2px 0;line-height:1.5;flex:0 0 auto}
+
+  /* 只读预览页（小米笔记式：点卡片先看全文，再决定是否编辑） */
+  #viewer{background:var(--yellow)}
+  .v-time{
+    flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:700;color:rgba(44,38,21,.62);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;
+  }
+  .v-icon{
+    width:42px;height:42px;border-radius:12px;border:1.5px solid rgba(0,0,0,.10);
+    background:rgba(0,0,0,.08);color:var(--ink);font-size:18px;cursor:pointer;
+    display:grid;place-items:center;flex:0 0 auto;padding:0;line-height:1;
+  }
+  .v-icon:active{transform:scale(.93)}
+  .v-icon.on{background:rgba(0,0,0,.24)}
+  .v-icon.confirm{background:var(--err);border-color:var(--err);color:#fff;animation:pulse 1s infinite}
+  .v-back{font-size:25px;font-weight:700}
+  .v-edit{
+    height:42px;padding:0 22px;border-radius:12px;border:none;cursor:pointer;
+    background:var(--ink);color:#fff;font-size:15.5px;font-weight:800;flex:0 0 auto;
+  }
+  .v-edit:active{transform:scale(.96)}
+  .view-body{
+    flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    color:var(--ink);white-space:pre-wrap;word-break:break-word;
+    font-size:17px;line-height:1.72;font-weight:600;
+    padding:14px 4px calc(24px + env(safe-area-inset-bottom));cursor:text;
+  }
+  .view-body:empty::before{content:'（空便签）';opacity:.45;font-weight:600}
+
+  .modal{
+    position:fixed;inset:0;z-index:40;background:var(--bg);
+    transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;
+  }
+  .modal.show{transform:translateX(0)}
+  .modal header{display:flex;align-items:center;gap:10px}
+  .modal .body{padding:16px;overflow-y:auto;flex:1}
+  label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:14px 0 6px}
+  .field{width:100%;height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel);
+    color:var(--txt);padding:0 12px;font-size:14px;outline:none}
+  .field:focus{border-color:var(--accent)}
+  .status{margin-top:16px;border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.6;
+    background:var(--panel2);border:1px solid var(--line);color:var(--sub);white-space:pre-wrap;word-break:break-all}
+  .status.err{background:#3a1d24;border-color:#5c2733;color:#ffb3bd}
+  .status.ok{background:#16301f;border-color:#235c39;color:#9ff0c0}
+  .ver{text-align:center;color:#5c6575;font-size:11px;margin-top:22px}
+
+  .updbox{margin-top:18px;border:1px solid var(--line);background:var(--panel2);border-radius:13px;padding:13px}
+  .updbox .t{font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+  .updbox .t span{font-size:12px;color:var(--sub);font-weight:700}
+  .updbox .s{font-size:12.5px;color:var(--sub);line-height:1.6;margin:8px 0 11px;white-space:pre-wrap;word-break:break-word}
+  .updbox .btn{height:42px;font-size:14.5px}
+
+  .dialog{
+    position:fixed;left:50%;top:50%;z-index:51;width:calc(100% - 44px);max-width:380px;
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;
+    opacity:0;pointer-events:none;transform:translate(-50%,-46%) scale(.96);transition:.18s;
+    max-height:82vh;overflow-y:auto;box-shadow:0 18px 50px rgba(0,0,0,.5);
+  }
+  .dialog.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .dialog h3{margin:0 0 4px;font-size:18px;font-weight:800}
+  .upd-ver{font-size:12.5px;color:var(--sub);font-weight:700;margin:2px 0 10px}
+  .upd-notes{
+    font-size:13.5px;line-height:1.65;color:var(--txt);white-space:pre-wrap;word-break:break-word;
+    max-height:210px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);
+    border-radius:11px;padding:10px 12px;
+  }
+  .progress{margin:14px 0 2px}
+  .progress .bar{height:10px;border-radius:6px;background:var(--bg);overflow:hidden;border:1px solid var(--line)}
+  .progress .bar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent-d));transition:width .15s}
+  .progress .pct{text-align:right;font-size:12px;color:var(--sub);font-weight:800;margin-top:6px}
+  .dialog .hint{margin-top:11px}
+  .toast{
+    position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);
+    background:#000d;color:#fff;padding:10px 18px;border-radius:22px;font-size:13px;font-weight:700;
+    opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:88%;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="title">PChabit 便签<small id="countLine">加载中…</small></div>
+    <button class="iconbtn" id="layoutBtn" title="切换显示方式"></button>
+    <button class="iconbtn" id="syncBtn" title="立即同步">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <button class="iconbtn" id="setBtn" title="设置">⚙️</button>
+  </div>
+  <div class="syncbar">
+    <span class="dot" id="syncDot"></span>
+    <span id="syncText">尚未同步</span>
+  </div>
+  <div class="search"><input id="q" type="search" placeholder="搜索便签…" /></div>
+</header>
+
+<main>
+  <div class="masonry" id="list"></div>
+  <div class="empty" id="empty" style="display:none">
+    <div class="big">📝</div>
+    还没有便签，点右下角 + 新建一张
+  </div>
+</main>
+
+<button class="fab" id="fab">+</button>
+
+<!-- 编辑弹层 -->
+<div class="mask" id="mask"></div>
+<div class="sheet" id="editor">
+  <div class="editor-bar">
+    <button class="eb-icon" id="cancelBtn" title="取消" aria-label="取消">✕</button>
+    <div class="eb-title" id="editorTitle">新建便签</div>
+    <button class="eb-icon" id="pinBtn" title="置顶" aria-label="置顶">📌</button>
+    <button class="eb-icon" id="delBtn" title="删除" aria-label="删除" style="display:none">🗑</button>
+    <button class="eb-save" id="saveBtn">保存</button>
+  </div>
+  <textarea id="content" placeholder="写点什么…"></textarea>
+</div>
+
+<!-- 只读预览层：点击卡片先进入这里，点“编辑”或正文才进入编辑器 -->
+<div class="sheet" id="viewer">
+  <div class="editor-bar">
+    <button class="v-icon v-back" id="viewBack" title="返回" aria-label="返回">‹</button>
+    <div class="v-time" id="viewTime"></div>
+    <button class="v-icon" id="viewPin" title="置顶" aria-label="置顶">📌</button>
+    <button class="v-icon" id="viewDel" title="删除" aria-label="删除">🗑</button>
+    <button class="v-edit" id="viewEdit">编辑</button>
+  </div>
+  <div class="view-body" id="viewBody"></div>
+</div>
+
+<!-- 设置页 -->
+<div class="modal" id="settings">
+  <header>
+    <button class="iconbtn" id="closeSet">‹</button>
+    <div class="title" style="font-size:17px">WebDAV 同步设置</div>
+  </header>
+  <div class="body">
+    <label>服务器地址</label>
+    <input class="field" id="cfgUrl" placeholder="http://192.168.x.x:5005/PChabit" />
+    <label>用户名</label>
+    <input class="field" id="cfgUser" autocomplete="username" />
+    <label>密码（留空表示不修改已保存密码）</label>
+    <input class="field" id="cfgPass" type="password" autocomplete="current-password" placeholder="••••••" />
+    <div class="row" style="margin-top:18px">
+      <button class="btn primary" id="saveCfg">保存设置</button>
+      <button class="btn" id="testSync">保存并立即同步</button>
+    </div>
+    <div class="status" id="syncStatus">填写后点“保存并立即同步”。手机需与电脑 / NAS 在同一 WiFi，且地址为 http 局域网地址。</div>
+    <div class="updbox">
+      <div class="t">应用更新 <span id="updCur">v—</span></div>
+      <div class="s" id="updStatus">启动后自动检查 NAS 上的新版本，也可手动检查。</div>
+      <button class="btn" id="checkUpdBtn">检查更新</button>
+    </div>
+    <div class="ver" id="ver">PChabit 便签 Android</div>
+  </div>
+</div>
+
+<!-- 更新对话框 -->
+<div class="mask" id="updMask" style="z-index:50"></div>
+<div class="dialog" id="updDialog">
+  <h3 id="updTitle">发现新版本</h3>
+  <div class="upd-ver" id="updVer"></div>
+  <div class="upd-notes" id="updNotes"></div>
+  <div class="progress" id="updProgWrap" style="display:none">
+    <div class="bar"><i id="updBar"></i></div>
+    <div class="pct" id="updPct">0%</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="updLater">以后再说</button>
+    <button class="btn primary" id="updGo">立即下载并安装</button>
+  </div>
+  <div class="hint" id="updHint"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const { invoke } = window.__TAURI__.core;
+const COLORS = [
+  {k:'yellow', bg:'var(--yellow)', bd:'var(--yellow-b)'},
+  {k:'green',  bg:'var(--green)',  bd:'var(--green-b)'},
+  {k:'pink',   bg:'var(--pink)',   bd:'var(--pink-b)'},
+  {k:'blue',   bg:'var(--blue)',   bd:'var(--blue-b)'},
+  {k:'purple', bg:'var(--purple)', bd:'var(--purple-b)'},
+];
+const $ = id => document.getElementById(id);
+let notes = [], cfg = null, q = '';
+let editing = { id:null, color:'yellow', pinned:false, confirmDel:false, fromViewer:false };
+let viewing = { id:null, confirmDel:false };
+
+function toast(msg, bad){
+  const t=$('toast'); t.textContent=msg;
+  t.style.background = bad ? 'rgba(120,30,40,.95)' : 'rgba(0,10,13,.88)';
+  t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function fmtTime(s){
+  if(!s) return '';
+  // yyyy-MM-dd HH:mm:ss.fffffff -> MM-DD HH:mm
+  const m = s.match(/^\d{4}-(\d{2}-\d{2})[ ](\d{2}:\d{2})/);
+  return m ? `${m[1]} ${m[2]}` : s.slice(5,16);
+}
+function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function render(){
+  const kw = q.trim().toLowerCase();
+  const list = notes.filter(n => !kw || (n.content||'').toLowerCase().includes(kw));
+  list.sort((a,b)=> (b.pinned-a.pinned) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  $('countLine').textContent = `${notes.length} 张${kw?` · 筛选 ${list.length}`:''}`;
+  $('empty').style.display = list.length ? 'none' : 'block';
+  $('list').innerHTML = list.map(n=>{
+    const c = COLORS.find(x=>x.k===n.color) || COLORS[0];
+    return `<div class="note ${n.pinned?'pinned':''}" data-id="${n.id}"
+              style="background:${c.bg};border-color:${c.bd}">
+        <div class="content">${esc(n.content)}</div>
+        <div class="meta">
+          <span>${fmtTime(n.updatedAt)}</span>
+          <button class="pin ${n.pinned?'on':''}" data-pin="${n.id}" title="置顶">${n.pinned?'📌':'📍'}</button>
+        </div>
+      </div>`;
+  }).join('');
+  $('list').querySelectorAll('.note').forEach(el=>{
+    el.addEventListener('click', e=>{
+      if(e.target.closest('[data-pin]')) return;
+      openViewer(el.dataset.id);
+    });
+  });
+  $('list').querySelectorAll('[data-pin]').forEach(b=>{
+    b.addEventListener('click', async e=>{
+      e.stopPropagation();
+      const n = notes.find(x=>x.id===b.dataset.pin);
+      try{ await invoke('set_pinned',{id:n.id,pinned:!n.pinned}); await load(); }
+      catch(err){ toast(String(err),true); }
+    });
+  });
+}
+
+async function load(){
+  try{ notes = await invoke('list_notes'); render(); }
+  catch(e){ $('countLine').textContent='读取失败'; toast(String(e),true); }
+}
+function setSync(state, text){
+  const dot=$('syncDot'), btn=$('syncBtn');
+  dot.className='dot'+(state?(' '+state):'');
+  $('syncText').textContent=text;
+  btn.classList.toggle('spin', state==='busy');
+}
+
+let syncing = false;
+async function doSync(){
+  // 启动自动同步、手动按钮、设置页“立即同步”可能同时触发；串行化避免并发合并/写盘互相覆盖。
+  if(syncing){ return false; }
+  syncing = true;
+  setSync('busy','正在同步…');
+  try{
+    const r = await invoke('sync_now');
+    setSync('ok', `已同步 ${fmtTime(r.lastSync)} · ${r.active} 张`);
+    $('syncStatus').className='status ok';
+    $('syncStatus').textContent =
+      `同步成功：远端写入 ${r.pulled} 条，当前活动 ${r.active} 张，删除墓碑 ${r.tombstones} 条。\n时间：${r.lastSync}`;
+    await load();
+    return true;
+  }catch(e){
+    setSync('err','同步失败：'+String(e).slice(0,60));
+    $('syncStatus').className='status err';
+    $('syncStatus').textContent = '同步失败：\n'+e+'\n\n请检查 WiFi 是否与 NAS 同网段、地址/账号密码是否正确。';
+    toast('同步失败',true);
+    return false;
+  }finally{
+    syncing = false;
+  }
+}
+
+/* ---- 编辑器（全屏极简：颜色选择已移除，原色保留） ---- */
+function openEditor(id, fromViewer){
+  editing.confirmDel=false;
+  editing.fromViewer=!!fromViewer;
+  const n = id ? notes.find(x=>x.id===id) : null;
+  editing.id = n?n.id:null;
+  // 编辑页不再提供颜色切换；保存时沿用原色，新建默认黄色，避免丢色。
+  editing.color = n?n.color:'yellow';
+  editing.pinned = n?!!n.pinned:false;
+  $('editorTitle').textContent = n?'编辑便签':'新建便签';
+  $('content').value = n?n.content:'';
+  const del=$('delBtn');
+  del.style.display = n?'grid':'none';
+  del.classList.remove('confirm');
+  clearTimeout(del._confirmTimer);
+  updatePinBtn();
+  $('mask').classList.add('show'); $('editor').classList.add('show');
+  setTimeout(()=>{ $('content').focus(); fitEditorViewport(); },120);
+}
+function updatePinBtn(){
+  const b=$('pinBtn');
+  b.classList.toggle('on', !!editing.pinned);
+  b.title = editing.pinned ? '已置顶（点击取消）' : '置顶';
+}
+function resetEditorViewport(){ $('editor').style.bottom=''; }
+// 保存 / 删除后一次性关闭编辑层与预览层。
+function closeEditor(){
+  $('editor').classList.remove('show');
+  $('viewer').classList.remove('show');
+  $('mask').classList.remove('show');
+  resetEditorViewport();
+}
+// 取消编辑：若从预览进入，则返回只读预览，而不是直接退回列表。
+function cancelEdit(){
+  const backToViewer = editing.fromViewer && !!editing.id;
+  $('editor').classList.remove('show');
+  resetEditorViewport();
+  if(backToViewer){ showViewer(); }
+  else{ $('mask').classList.remove('show'); }
+}
+// 键盘弹起时把编辑层抬到可视区并占满键盘上方空间，避免输入框/按钮被遮挡。
+function fitEditorViewport(){
+  const vv=window.visualViewport, sheet=$('editor');
+  if(!vv || !sheet.classList.contains('show')) return;
+  const kb=Math.max(0, window.innerHeight - vv.height - (vv.offsetTop||0));
+  // 全屏布局顶部固定，只需把底边抬到键盘上方；键盘收起时还原。
+  sheet.style.bottom = kb>90 ? kb+'px' : '';
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',fitEditorViewport);
+  window.visualViewport.addEventListener('scroll',fitEditorViewport);
+}
+
+$('fab').onclick=()=>openEditor(null);
+$('cancelBtn').onclick=cancelEdit;
+$('mask').onclick=cancelEdit;
+$('pinBtn').onclick=()=>{ editing.pinned=!editing.pinned; updatePinBtn(); };
+$('saveBtn').onclick=async()=>{
+  const content=$('content').value;
+  if(!content.trim()){ toast('内容不能为空；如需移除请用删除按钮',true); return; }
+  try{
+    await invoke('save_note',{
+      id: editing.id, content, color:editing.color, pinned:editing.pinned
+    });
+    closeEditor(); await load(); toast('已保存到手机');
+  }catch(e){ toast(String(e),true); }
+};
+$('delBtn').onclick=async()=>{
+  const btn=$('delBtn');
+  if(!editing.confirmDel){
+    editing.confirmDel=true;
+    btn.classList.add('confirm');
+    toast('再点一次删除');
+    clearTimeout(btn._confirmTimer);
+    btn._confirmTimer=setTimeout(()=>{
+      editing.confirmDel=false;
+      btn.classList.remove('confirm');
+    },2600);
+    return;
+  }
+  clearTimeout(btn._confirmTimer);
+  try{
+    await invoke('delete_note',{id:editing.id});
+    closeEditor(); await load(); toast('已删除（同步后电脑端一并删除）');
+  }catch(e){ toast(String(e),true); }
+};
+
+/* ---- 只读预览（小米笔记式：先看全文，再进入编辑） ---- */
+function fmtDetail(s){
+  if(!s) return '';
+  const m=String(s).match(/^(\d{4}-\d{2}-\d{2})[ ](\d{2}:\d{2})/);
+  return m ? `${m[1]} ${m[2]}` : String(s).replace(/\.\d+$/,'');
+}
+function renderViewer(n){
+  const c=COLORS.find(x=>x.k===n.color)||COLORS[0];
+  $('viewer').style.background=c.bg;
+  $('viewTime').textContent=(n.pinned?'📌 已置顶 · ':'')+fmtDetail(n.updatedAt);
+  // textContent 天然防注入，且配合 CSS pre-wrap 保留换行。
+  $('viewBody').textContent=n.content||'';
+  const pin=$('viewPin');
+  pin.classList.toggle('on',!!n.pinned);
+  pin.textContent=n.pinned?'📌':'📍';
+  const del=$('viewDel');
+  del.classList.remove('confirm');
+  clearTimeout(del._t);
+}
+function openViewer(id){
+  const n=notes.find(x=>x.id===id);
+  if(!n){ openEditor(id); return; }
+  viewing.id=id; viewing.confirmDel=false;
+  renderViewer(n);
+  $('mask').classList.add('show');
+  $('viewer').classList.add('show');
+}
+function showViewer(){
+  if(!viewing.id) return;
+  const n=notes.find(x=>x.id===viewing.id);
+  if(!n){ closeEditor(); return; }
+  renderViewer(n);
+  $('mask').classList.add('show');
+  $('viewer').classList.add('show');
+}
+function hideViewer(){ $('viewer').classList.remove('show'); }
+function closeViewer(){
+  viewing.id=null;
+  hideViewer();
+  if(!$('editor').classList.contains('show')) $('mask').classList.remove('show');
+}
+function viewerEnterEdit(){
+  const id=viewing.id;
+  hideViewer();
+  openEditor(id,true);
+}
+$('viewBack').onclick=closeViewer;
+$('viewEdit').onclick=viewerEnterEdit;
+$('viewBody').onclick=viewerEnterEdit;
+$('viewPin').onclick=async()=>{
+  const n=notes.find(x=>x.id===viewing.id);
+  if(!n) return;
+  try{
+    await invoke('set_pinned',{id:n.id,pinned:!n.pinned});
+    await load();
+    const cur=notes.find(x=>x.id===viewing.id);
+    if(cur) renderViewer(cur);
+  }catch(e){ toast(String(e),true); }
+};
+$('viewDel').onclick=async()=>{
+  const btn=$('viewDel');
+  if(!viewing.confirmDel){
+    viewing.confirmDel=true;
+    btn.classList.add('confirm');
+    toast('再点一次删除');
+    clearTimeout(btn._t);
+    btn._t=setTimeout(()=>{
+      viewing.confirmDel=false;
+      btn.classList.remove('confirm');
+    },2600);
+    return;
+  }
+  clearTimeout(btn._t);
+  const id=viewing.id;
+  try{
+    await invoke('delete_note',{id});
+    viewing.id=null;
+    closeEditor();
+    await load();
+    toast('已删除（同步后电脑端一并删除）');
+  }catch(e){ toast(String(e),true); }
+};
+
+/* ---- 设置 ---- */
+function openSettings(){
+  $('settings').classList.add('show');
+  if(cfg){
+    $('cfgUrl').value=cfg.url||''; $('cfgUser').value=cfg.username||'';
+    $('cfgPass').value='';
+    $('syncStatus').className='status';
+    $('syncStatus').textContent = cfg.lastSync ? `上次成功同步：${cfg.lastSync}` : '尚未成功同步。';
+  }
+}
+$('setBtn').onclick=openSettings;
+$('closeSet').onclick=()=>$('settings').classList.remove('show');
+$('saveCfg').onclick=async()=>{
+  try{
+    cfg = await invoke('save_config',{
+      url:$('cfgUrl').value, username:$('cfgUser').value, password:$('cfgPass').value
+    });
+    toast('设置已保存');
+  }catch(e){ toast(String(e),true); }
+};
+$('testSync').onclick=async()=>{
+  await invoke('save_config',{
+    url:$('cfgUrl').value, username:$('cfgUser').value, password:$('cfgPass').value
+  }).then(c=>cfg=c).catch(e=>{ toast(String(e),true); throw e; });
+  const ok = await doSync();
+  if(ok) $('settings').classList.remove('show');
+};
+$('syncBtn').onclick=doSync;
+$('q').addEventListener('input',e=>{ q=e.target.value; render(); });
+
+/* ---- 显示方案切换：瀑布流（自适应高度） / 固定格子 ---- */
+const LAYOUT_ICON_GRID =
+  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>';
+const LAYOUT_ICON_MASONRY =
+  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="5.5" rx="1.6"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.6"/><rect x="13.5" y="12" width="7" height="8.5" rx="1.6"/></svg>';
+let layout = 'masonry';
+try{ layout = localStorage.getItem('pn_layout') === 'grid' ? 'grid' : 'masonry'; }catch(_){}
+function applyLayout(){
+  const list=$('list');
+  list.classList.toggle('masonry', layout==='masonry');
+  list.classList.toggle('grid', layout==='grid');
+  const btn=$('layoutBtn');
+  if(btn){
+    // 按钮显示“点下去将切换到”的方案图标。
+    btn.innerHTML = layout==='grid' ? LAYOUT_ICON_MASONRY : LAYOUT_ICON_GRID;
+    btn.title = layout==='grid' ? '当前：固定格子，点击切到瀑布流' : '当前：瀑布流，点击切到固定格子';
+  }
+}
+$('layoutBtn').onclick=()=>{
+  layout = layout==='grid' ? 'masonry' : 'grid';
+  try{ localStorage.setItem('pn_layout', layout); }catch(_){}
+  applyLayout();
+  toast(layout==='grid' ? '固定格子视图' : '瀑布流视图');
+};
+applyLayout();
+
+/* ---- 应用内更新（NAS WebDAV 分发） ---- */
+let updInfo = null, updPath = null, updBusy = false;
+const fmtSize = n => !n ? '' : (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+function setUpdStatus(t, bad){
+  const el = $('updStatus'); if(!el) return;
+  el.textContent = t;
+  el.style.color = bad ? '#ffb3bd' : 'var(--sub)';
+}
+function openUpdDialog(){ $('updMask').classList.add('show'); $('updDialog').classList.add('show'); }
+function closeUpdDialog(){
+  if(updBusy) return;
+  $('updMask').classList.remove('show'); $('updDialog').classList.remove('show');
+}
+function resetUpdProgress(){
+  $('updProgWrap').style.display = 'none';
+  $('updBar').style.width = '0%'; $('updPct').textContent = '0%';
+}
+function fillUpdDialog(info){
+  updInfo = info; updPath = null; updBusy = false;
+  resetUpdProgress();
+  $('updTitle').textContent = '发现新版本 v' + info.version;
+  const meta = [];
+  if(info.size) meta.push(fmtSize(info.size));
+  if(info.releasedAt) meta.push(String(info.releasedAt).slice(0, 10));
+  $('updVer').textContent = meta.join(' · ');
+  $('updNotes').textContent = (info.notes || '').trim() || '本次更新包含问题修复与体验优化。';
+  $('updGo').textContent = '立即下载并安装';
+  $('updGo').disabled = false;
+  $('updLater').style.display = '';
+  $('updLater').textContent = '以后再说';
+  $('updHint').textContent = '';
+}
+async function checkUpdate(silent){
+  const btn = $('checkUpdBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '检查中…'; }
+  try{
+    const r = await invoke('check_update');
+    $('updCur').textContent = 'v' + r.current;
+    if(r.update){
+      fillUpdDialog(r.update); openUpdDialog();
+      setUpdStatus('发现新版本 v' + r.update.version + '，可在弹窗中更新。');
+    }else{
+      setUpdStatus('当前已是最新版本（v' + r.current + '）。');
+      if(!silent) toast('已是最新版本');
+    }
+  }catch(e){
+    setUpdStatus('检查更新失败：' + String(e).slice(0, 90), true);
+    if(!silent) toast('检查更新失败', true);
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '检查更新'; }
+  }
+}
+async function startDownload(){
+  if(updBusy || !updInfo) return;
+  updBusy = true; updPath = null;
+  $('updGo').disabled = true; $('updLater').style.display = 'none';
+  $('updProgWrap').style.display = 'block';
+  $('updBar').style.width = '0%'; $('updPct').textContent = '0%';
+  $('updHint').textContent = '正在从 NAS 下载，请勿关闭页面…';
+  try{
+    const p = await invoke('download_update', { info: updInfo });
+    updPath = p;
+    $('updBar').style.width = '100%'; $('updPct').textContent = '100%';
+    $('updHint').textContent = '下载完成，正在调起系统安装器…';
+    await invoke('install_update', { path: p });
+    $('updTitle').textContent = '安装包已准备好';
+    $('updHint').textContent = '若系统弹出安装确认请点「安装」；若被拦截，请在系统设置允许本应用「安装未知应用」后点下方按钮重试。';
+    $('updGo').textContent = '重新调起安装器'; $('updGo').disabled = false;
+    $('updLater').style.display = ''; $('updLater').textContent = '关闭';
+  }catch(e){
+    const msg = String(e);
+    const installStage = updPath && !/下载|SHA|大小|404|不完整|校验/.test(msg);
+    $('updHint').textContent = installStage
+      ? ('调起安装失败：' + msg + '。若系统要求授权，请允许本应用「安装未知应用」后点「重新调起安装器」。')
+      : ('更新失败：' + msg);
+    $('updGo').textContent = updPath ? '重新调起安装器' : '重试下载';
+    $('updGo').disabled = false;
+    $('updLater').style.display = ''; $('updLater').textContent = '以后再说';
+  }finally{ updBusy = false; }
+}
+$('checkUpdBtn').onclick = () => checkUpdate(false);
+$('updGo').onclick = () => {
+  if(updPath){
+    invoke('install_update', { path: updPath })
+      .catch(e => { $('updHint').textContent = '调起安装器失败：' + e; });
+  }else{
+    startDownload();
+  }
+};
+$('updLater').onclick = closeUpdDialog;
+$('updMask').onclick = closeUpdDialog;
+if(window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen){
+  window.__TAURI__.event.listen('update-progress', e => {
+    const p = (e && e.payload) || {};
+    const pct = typeof p.percent === 'number' ? p.percent : 0;
+    $('updBar').style.width = pct + '%';
+    $('updPct').textContent = pct + '%';
+  });
+}
+// 启动 2 秒后静默检查一次，无更新 / 失败都不打扰。
+setTimeout(() => checkUpdate(true), 2000);
+
+/* ---- 启动 ---- */
+(async function init(){
+  try{
+    const v = await invoke('app_version');
+    $('ver').textContent = `PChabit 便签 Android v${v}`;
+  }catch(_){}
+  try{
+    cfg = await invoke('get_config');
+    if(cfg.lastSync){ setSync('ok',`上次同步 ${fmtTime(cfg.lastSync)}`); }
+  }catch(e){ setSync('err','配置读取失败'); }
+  await load();
+  // 有密码才在启动时自动同步一次；失败不挡本地使用。
+  if(cfg && cfg.password){ doSync(); }
+  else { setSync('', '点右上角 ⚙️ 填写 WebDAV 密码'); }
+})();
+</script>
+</body>
+</html>

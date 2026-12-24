@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="tokens.css" />
     <meta charset="utf-8">
     <script src="echarts.min.js"></script>
+    <script src="appicon.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
@@ -97,6 +98,7 @@
                 var pieData = data.map(function(item, index) {
                     return {
                         name: item.name,
+                        processName: item.processName || '',
                         value: item.value,
                         itemStyle: {
                             color: item.color || PALETTE[index % PALETTE.length]
@@ -107,6 +109,23 @@
                 var totalMinutes = data.reduce(function(sum, item) {
                     return sum + (item.value || 0);
                 }, 0);
+
+                // 图例文字前的应用图标：ECharts 富文本用背景图实现（分类项没有 processName，不取图）
+                var rich = {};
+                var legendIcon = {};
+                pieData.forEach(function(item, index) {
+                    var icon = item.processName && window.PCIcons ? PCIcons.get(item.processName) : null;
+                    legendIcon[item.name] = icon;
+                    if (icon) {
+                        rich['ic' + index] = {
+                            width: 13,
+                            height: 13,
+                            verticalAlign: 'middle',
+                            backgroundColor: { image: icon },
+                            padding: [0, 4, 0, 0]
+                        };
+                    }
+                });
 
                 chart.setOption({
                     color: PALETTE,
@@ -123,7 +142,11 @@
                             var hours = Math.floor(mins / 60);
                             var minutes = Math.round(mins % 60);
                             var timeStr = hours > 0 ? hours + '小时' + minutes + '分钟' : minutes + '分钟';
-                            return '<div style="padding: 4px 8px;"><strong style="font-size: 14px;">' + params.name + '</strong><br/><span style="color: ' + themeSub() + ';">' + timeStr + '</span><br/><span style="color: ' + themeSub() + ';">占比: ' + params.percent.toFixed(1) + '%</span></div>';
+                            var tipIcon = legendIcon[params.name];
+                            var tipImg = tipIcon
+                                ? '<img src="' + tipIcon + '" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;" />'
+                                : '';
+                            return '<div style="padding: 4px 8px;"><strong style="font-size: 14px;">' + tipImg + params.name + '</strong><br/><span style="color: ' + themeSub() + ';">' + timeStr + '</span><br/><span style="color: ' + themeSub() + ';">占比: ' + params.percent.toFixed(1) + '%</span></div>';
                         }
                     },
                     legend: {
@@ -137,18 +160,24 @@
                         textStyle: {
                             fontSize: 13,
                             color: themeText(),
-                            lineHeight: 18
+                            lineHeight: 18,
+                            rich: rich
                         },
                         formatter: function(name) {
-                            var item = data.find(function(d) { return d.name === name; });
+                            var idx = -1;
+                            for (var i = 0; i < pieData.length; i++) {
+                                if (pieData[i].name === name) { idx = i; break; }
+                            }
+                            var item = idx >= 0 ? pieData[idx] : null;
+                            var prefix = idx >= 0 && legendIcon[name] ? ('{ic' + idx + '|} ') : '';
                             if (item) {
                                 var mins = item.value || 0;
                                 var hours = Math.floor(mins / 60);
                                 var minutes = Math.round(mins % 60);
                                 var timeStr = hours > 0 ? hours + 'h' + minutes + 'm' : Math.round(mins) + 'm';
-                                return name + ' (' + timeStr + ')';
+                                return prefix + name + ' (' + timeStr + ')';
                             }
-                            return name;
+                            return prefix + name;
                         }
                     },
                     series: [{
@@ -179,6 +208,19 @@
                         data: pieData
                     }]
                 }, true);
+
+                // 图标异步取；取到后用同一份数据重画一次（未取到的进程不会重复请求）
+                var procs = [];
+                for (var pi = 0; pi < pieData.length; pi++) {
+                    if (pieData[pi].processName) procs.push(pieData[pi].processName);
+                }
+                if (window.PCIcons) {
+                    PCIcons.load(procs, function() {
+                        if (__pieData) {
+                            try { renderPieChart(__pieData); } catch (e) { }
+                        }
+                    });
+                }
 
                 return 'success: ' + pieData.length + ' items';
             } catch (e) {

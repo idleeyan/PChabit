@@ -1,0 +1,81 @@
+<!-- ========== 8B. Ideogram 4.6 Dev 增补（2026-12-17） ========== -->
+<h2><span class="no">8B</span> Ideogram 4.6 Dev：精确编辑开放权重<span class="sub">2026-12-09 发布 · 2026-12-17 增补 · 发布首周资料</span></h2>
+
+<div class="card" style="border-left:5px solid var(--ideo)">
+<p class="note" style="margin-top:0">Ideogram 4.6 Dev 是 Ideogram 把托管版 4.6（2026-11-19 上线）的编辑能力放出的<b>开放权重版本</b>：
+<b>9.3B</b> flow-matching transformer，文生图与精确编辑共用同一 checkpoint，主打「一句话只改一处、其余保持」的连续多轮编辑，
+可带多张参考图融合主体 / 产品 / 风格，并支持 LoRA 微调。<b>它不是 Ming 那样的设计向模型，定位更接近 Qwen-Image 2.1 / Fibo 2.0 的通用编辑赛道。</b></p>
+
+<div class="stat-strip">
+  <div class="stat" style="border-left-color:var(--ideo)"><div class="sv">9.3B</div><div class="sl">flow-matching transformer 主干；12 步采样、无 CFG</div></div>
+  <div class="stat" style="border-left-color:var(--red)"><div class="sv">24GB</div><div class="sl">官方 FP8（21GB）/ NF4（14GB）单卡显存门槛；BF16 整包 38GB</div></div>
+  <div class="stat" style="border-left-color:var(--orange)"><div class="sv">&lt;$1M</div><div class="sl">权重非商用协议：年营收低于 100 万美元（含客户 / 雇主口径）可商用</div></div>
+  <div class="stat" style="border-left-color:var(--blue)"><div class="sv">4K</div><div class="sl">最高 4096×4096（约 16MP），宽高比最高 6:1，参考 token 上限 20,480</div></div>
+</div>
+
+<h3>8B.1　能力与使用方式</h3>
+<div class="grid2">
+  <div>
+    <p class="note"><b>编辑形态</b></p>
+    <ul style="margin:6px 0 0 18px;font-size:13px;line-height:1.8">
+      <li>自然语言指令即可，官方称结构化 JSON caption 效果最佳，可用 LLM 把口语提示转成 caption。</li>
+      <li>内置本地 <b>magic-prompt</b> 步骤：基于 Qwen3-VL-8B（约 2.9GB）把普通提示改写为 JSON caption，<b>无需 API key、不出本机</b>；加 <span class="kbd">--no-magic-prompt</span> 可关闭。</li>
+      <li>多参考图输入（总计最多 20,480 参考 token），可融合多个主体 / 产品 / 风格。</li>
+      <li>同一 checkpoint 无参考图时即文生图；支持 LoRA 训练（官方仓库给了产品 / 风格训练示例）。</li>
+    </ul>
+  </div>
+  <div>
+    <p class="note"><b>权重与框架</b></p>
+    <ul style="margin:6px 0 0 18px;font-size:13px;line-height:1.8">
+      <li>三档权重下载均<b>包含文本编码器、图像解码器与 magic-prompt 模型</b>：BF16 38GB / FP8 21GB / NF4 14GB。</li>
+      <li>BF16 是唯一能直接被 Hugging Face Diffusers 加载的档位；NF4 需 NVIDIA 或 AMD 卡。</li>
+      <li>代码仓库 <span class="kbd">ideogram-oss/ideogram4.6</span>（Apache-2.0），含推理脚本、提示指南、LoRA 示例与 Hive 安全筛查。</li>
+      <li>官方通过 Hugging Face 与 ComfyUI 分发；发布后社区已出现 ComfyUI 移植与 Apple MLX 构建（16GB 统一内存的 M 系设备可跑的说法来自社区，非官方配置）。</li>
+    </ul>
+  </div>
+</div>
+
+<h3>8B.2　榜单口径：1818 分是「托管版 + Precise Edit」，不是 Dev</h3>
+<div class="warn">
+  Ideogram 引用的是 Rapidata 多步图像编辑榜（2026-12-08）：<b>托管版 Ideogram 4.6 在 Precise Edit 模式下以 1818 排名第一</b>，
+  领先 Ideogram 4.5（1799）、Seedream 5.5（1729），FLUX 3 Image 第四、Nano Banana 3 第五。
+  但 Precise Edit 包含<b>未进入开放权重的托管侧系统</b>，官方明确 4.6 Dev 的结果会与托管版不同。
+  截至本报告增补时，Dev <b>没有 Artificial Analysis 文生图 / 编辑 Elo 快照</b>，不能把 1818 或托管版名次直接记到开放权重头上。
+</div>
+
+<h3>8B.3　许可证：代码开放 ≠ 权重自由商用</h3>
+<p class="note">
+  代码为 <b>Apache-2.0</b>；权重适用 <b>Ideogram 4.6 Non-Commercial Model Agreement</b>：
+  非商用自由；年总营收（含关联方，且外包 / 客户 / 雇主营收也计入）低于 100 万美元可商用；
+  <b>把模型封装成 API 或托管服务对外提供，需要与 Ideogram 单独签约</b>；更大规模企业应使用托管版 Ideogram 4.6（商用包含在服务条款内）。
+  生成图像的权利义务以权重协议原文为准。
+</p>
+
+<h3>8B.4　本机适配结论（2060S 8GB / 32GB 内存）</h3>
+<div class="warn" style="border-left:4px solid var(--red);background:#fdecee;color:#7a1818">
+  <b>不建议在本机下载部署。</b>官方量化门槛是单张 24GB 显存：最低的 NF4 整包约 14GB，且还要容纳运行时激活与 2.9GB 的提示改写模型，
+  <b>8GB 显存（2060S）差距明显</b>；32GB 系统内存虽可尝试层卸载，但扩散模型逐层换入换出没有实用出图速度，NF4 也无对应低显存官方方案。
+  想体验连续精修，当前更现实的路径是 <b>ideogram.ai 托管版 / API</b>；本地编辑继续使用已验证可跑的 Qwen-Image 2.1（多参考 + 透明）与 Fibo 2.0（指令精修）。
+  后续若社区出现更低比特 GGUF、成熟 offload 或云镜像，再重评本地可行性。
+</div>
+
+<h3>8B.5　发布首周热度观察（不参与第 10 章 2026-12-12 六款排名）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:150px">维度</th><th style="width:90px">首周观察</th><th>依据与口径</th></tr></thead>
+<tbody>
+<tr><td class="col0">HF 下载</td><td><b>未取到稳定值</b></td><td>发布仅 8 天，本次 HF API 超时未取得 downloads / likes；官方曾披露前代 Ideogram 4 权重（5 月）约 458,174 下载、68 个社区模型，仅作家族参考，不能当作 4.6 Dev 数据。</td></tr>
+<tr><td class="col0">Civitai 微调</td><td><b>极少</b></td><td>发布时间太短，叠加非商用权重协议，微调 / 混合权重尚未起量；官方 LoRA 训练示例会加速后续生态。</td></tr>
+<tr><td class="col0">社区讨论</td><td><b>高（发布周）</b></td><td>科技媒体与官方发布视频覆盖密集，话题集中在「9.3B 开放权重」「24GB 可跑」「连续编辑不跑图」与商用门槛。</td></tr>
+<tr><td class="col0">框架 / 量化</td><td><b>推进快</b></td><td>官方仓库 + Diffusers（BF16）+ ComfyUI 渠道，社区 MLX / ComfyUI 移植在发布数日内出现；量化档目前为官方 BF16/FP8/NF4。</td></tr>
+<tr><td class="col0">综合（观察值）</td><td><b>64†</b></td><td>按第 10 章同口径四维（HF 30 / Civitai 25 / 讨论 25 / 框架 20）的发布周定性估算约为 64，但下载与微调维度远未稳定，<b>不与 12-12 六款快照同榜排名</b>，建议发布满一个月后用真实 HF / Civitai 数据复评。</td></tr>
+</tbody></table></div>
+
+<h3>8B.6　资料来源</h3>
+<p class="src">
+  ① Ideogram 官方模型页：<a href="https://ideogram.ai/models/4.6-dev/">https://ideogram.ai/models/4.6-dev/</a><br>
+  ② Hugging Face 模型卡：<a href="https://huggingface.co/ideogram-ai/ideogram-4.6-dev">ideogram-ai/ideogram-4.6-dev</a><br>
+  ③ 官方代码仓库：<a href="https://github.com/ideogram-oss/ideogram4.6">github.com/ideogram-oss/ideogram4.6</a><br>
+  ④ OpenTools 部署 / 许可 / 榜单整理（2026-12-12）：<a href="https://opentools.ai/news/ideogram-4-6-dev-open-weights-license-gpu-requirements-how-to-run-guide">opentools.ai 指南</a><br>
+  ⑤ 发布信息与权重体积交叉报道：虎嗅网、KARASUKAMI、launchvideo 等（2026-12-09 至 12-12）。
+</p>
+</div>

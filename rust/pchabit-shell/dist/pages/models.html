@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>模型对比</title>
+<script src="theme-boot.js"></script>
+<link rel="stylesheet" href="theme.css" />
+<style>
+  html, body { height: 100%; }
+  body { padding: 18px; overflow: auto; background: var(--bg); }
+  .lead { color: var(--mute); font-size: 12px; margin: 2px 0 14px; line-height: 1.7; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 10px; padding: 10px 12px; }
+  .kpi .v { font-size: 20px; font-weight: 700; color: var(--text); }
+  .kpi .l { font-size: 11.5px; color: var(--mute); margin-top: 2px; }
+  h2 { font-size: 14px; color: var(--text); margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+  h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--gold); }
+  h2 .s { font-size: 11.5px; color: var(--mute); font-weight: 400; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .tbl { overflow: auto; max-height: 560px; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 980px; }
+  th { position: sticky; top: 0; z-index: 2; background: var(--surface-3); color: var(--mute); font-weight: 600; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text); }
+  tr:hover td { background: var(--surface-2); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.mname { font-weight: 600; }
+  td.use { color: var(--mute); }
+  .sub { font-size: 10.5px; color: var(--mute); margin-top: 2px; line-height: 1.5; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); }
+  .note { color: var(--mute); }
+  .bars { display: grid; gap: 8px; }
+  .bar { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .bl { width: 88px; color: var(--mute); text-align: right; flex: none; }
+  .bt { flex: 1; height: 10px; background: var(--surface-3); border-radius: 6px; overflow: hidden; }
+  .bf { height: 100%; border-radius: 6px; }
+  .bv { width: 110px; color: var(--mute); flex: none; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .filters input { flex: 1; min-width: 200px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 12px; }
+  .chip { background: var(--surface-2); border: 1px solid var(--border); color: var(--mute); border-radius: 999px; padding: 4px 11px; font-size: 11.5px; cursor: pointer; }
+  .chip.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-hi); }
+  .cnt { font-size: 11.5px; color: var(--mute); margin-top: 4px; }
+  .warn { font-size: 12px; color: var(--amber); background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--amber); border-radius: 8px; padding: 10px 12px; margin-top: 10px; line-height: 1.7; }
+  .foot { font-size: 11px; color: var(--mute); margin-top: 18px; line-height: 1.7; }
+  /* 完整报告入口（原 v5 交付报告 10 章原样嵌入，4.12.82） */
+  .docbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+  .docbar .hint { font-size: 11.5px; color: var(--mute); line-height: 1.65; flex: 1; min-width: 240px; }
+  .docbar button { flex: none; background: var(--gold-soft); border: 1px solid var(--gold); color: var(--gold-hi); border-radius: 8px; padding: 7px 14px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .docbar button:hover { background: var(--gold); color: var(--bg); }
+  .fullwrap { position: fixed; inset: 0; z-index: 99; background: var(--bg); display: none; flex-direction: column; }
+  .fullwrap.on { display: flex; }
+  .fullTop { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .fullTop b { font-size: 13px; color: var(--gold-hi); flex: none; }
+  .fullTop .sub { font-size: 11px; color: var(--mute); flex: 1; }
+  .fullTop button { background: var(--surface-3); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+  .fullTop button:hover { border-color: var(--gold); color: var(--gold-hi); }
+  .fullwrap iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+  <div class="docbar">
+    <span class="hint"><b>本页只是摘要。</b>原 v5 交付报告共 11 章：核心参数 26 维总表、图片编辑能力矩阵 15 项、Benchmark 全量快照、硬件与速度实测、逐模型档案、19 个可视化组件、差距与选型建议、Ming-Image 0.2 快照、Ideogram 4.6 Dev 增补（第 8B 章）、本地资产、社区与生态热度、数据来源。点右侧按钮在应用内查看完整版。</span>
+    <button id="openFull" type="button">打开完整报告 · 11 章</button>
+  </div>
+  <div class="lead">
+    <b>七款生图/编辑模型 + 本机 51 个权重文件</b>，字段统一为：名称 / 角色定位 / 发布与许可 / 参数（主干+编码器）/ 精度与体积 / 评分 / 结构步数 / 本地文件 / 适用方向。
+    评分来自 Artificial Analysis（五款为 2026-10-25 快照，Ming 为 2026-11-25 初步快照，不同期不可直接相减）；
+    <b>Ideogram 4.6 Dev 为 2026-12-09 开放权重、12-17 增补，暂无 AA 评分</b>，其引用的 1818 分是托管版 4.6 Precise Edit 的 Rapidata 成绩，不等于 Dev。
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="v">7 款</div><div class="l">对比主体（Klein / Qwen2.1 / Fibo2 / Krea2 / MOSS / Ming / Ideogram）</div></div>
+    <div class="kpi"><div class="v">51 个</div><div class="l">本机模型文件 · 合计 239.64 GB</div></div>
+    <div class="kpi"><div class="v">16.33 GB</div><div class="l">最大单文件 qwen3vl_8b_bf16</div></div>
+    <div class="kpi"><div class="v">15.32 GB</div><div class="l">首选删除可回收（Fibo Turbo bf16 副本）</div></div>
+  </div>
+
+  <h2>一、七款模型统一对比 <span class="s">评分：AA-Image-T2I v2.1 / Editing v2.1；Ideogram 为发布首周资料</span></h2>
+  <div class="card">
+    <div class="tbl" style="max-height:none"><table>
+      <thead><tr><th>模型</th><th>发布 / 许可</th><th>参数</th><th>精度 / 体积</th><th>AA 评分</th><th>分辨率 / 步数</th><th>本地文件</th><th>适用方向</th></tr></thead>
+      <tbody><tr><td class="mname">FLUX 3 Klein<div class="sub">Black Forest Labs</div></td><td>2026-10-15<div class="sub">FLUX Kommunity</div></td><td class="num">5.6B<div class="sub">编码器 Qwen3-VL-4B<br>合计 9.6B</div></td><td>BF16 / INT8<div class="sub">11.2 / 5.43 GB</div></td><td class="num">1043 ±12<div class="sub">编辑 1072 ±14</div></td><td>4K · 16 步</td><td>1 个（int8）</td><td class="use">4K 商业图、bbox 版式、像素级编辑、低价 API</td></tr><tr><td class="mname">Qwen Image 2.1<div class="sub">阿里 Qwen</div></td><td>2026-09-20<div class="sub">Apache-2.0（以模型卡为准）</div></td><td class="num">7.12B<div class="sub">编码器 Qwen3-VL-8B<br>合计 15B</div></td><td>BF16 / INT8<div class="sub">13.25 / 6.76 GB</div></td><td class="num">1042 ±12<div class="sub">编辑 1081 ±13</div></td><td>2K · 25–40 步</td><td>4 个（bf16 + 3×int8）</td><td class="use">换装/改字/多图融合、透明素材、中文海报</td></tr><tr><td class="mname">Fibo 2.0<div class="sub">Bria</div></td><td>2026-10-20<div class="sub">开放权重（商用受限）</div></td><td class="num">8.23B<div class="sub">编码器 Qwen3-VL-4B<br>合计 12B</div></td><td>BF16 / INT8<div class="sub">15.32 / 7.83 GB</div></td><td class="num">1039 ±12<div class="sub">编辑 1088 ±14</div></td><td>1–4MP · 50 / 4 步</td><td>3 个（dev int8 + turbo bf16/int8）</td><td class="use">指令式精修、产品图、参数化批量编辑</td></tr><tr><td class="mname">Krea 2<div class="sub">Krea AI</div></td><td>2026-06-23<div class="sub">Community（年营收 &lt;$1M）</div></td><td class="num">12.82B<div class="sub">编码器 Qwen3-VL-4B<br>合计 16B</div></td><td>INT8 系列 / BF16 原版<div class="sub">13.16 / 11.95 GB</div></td><td class="num">1034 ±9<div class="sub">编辑 —</div></td><td>1–2K · 8 / 52 步</td><td>4 个 checkpoint + 11 风格 LoRA</td><td class="use">写实人像、电影感、风格化与 LoRA 生态</td></tr><tr><td class="mname">MOSS Image<div class="sub">OpenMOSS</div></td><td>2026-10-16<div class="sub">Apache-2.0</div></td><td class="num">5.08B<div class="sub">编码器 Qwen3.5-9B<br>合计 14B</div></td><td>INT8<div class="sub">5.04 / 4.74 GB</div></td><td class="num">—<div class="sub">编辑 —</div></td><td>4K token 长提示 · 25 步</td><td>5 个（base/sft + 混合）</td><td class="use">海报/封面/漫画分镜、文字排版、JSON 布局</td></tr><tr><td class="mname">Ming Image 0.2<div class="sub">蚂蚁 inclusionAI</div></td><td>2026-11-25<div class="sub">MIT</div></td><td class="num">6.16B<div class="sub">编码器 Ling mini 2.0<br>合计 17.9B</div></td><td>INT8 / W4A8<div class="sub">5.75 / 11.93 GB（DiT+编码器）</div></td><td class="num">1095 ±12（11-25 初步）<div class="sub">编辑 —</div></td><td>2048² · 12 步</td><td>3 个（DiT+编码器+VAE）</td><td class="use">UI/电商主图/信息图、RGBA 透明、2K 设计稿</td></tr><tr><td class="mname">Ideogram 4.6 Dev<div class="sub">Ideogram AI · 2026-12-09 开放权重</div></td><td>2026-12-09<div class="sub">代码 Apache-2.0；权重非商用（年营收 &lt;$1M 可商用，API 托管另签）</div></td><td class="num">9.3B<div class="sub">magic-prompt 基于 Qwen3-VL-8B（约 2.9GB）</div></td><td>BF16 / FP8 / NF4 整包<div class="sub">38 / 21 / 14 GB（含编码器、解码器、提示模型）</div></td><td class="num">暂无 AA<div class="sub">托管版 Rapidata 1818 第一 †</div></td><td>最高 4K（约 16MP）· 12 步无 CFG</td><td>0 个（8GB 显存不达标，未下载）</td><td class="use">连续精确多轮编辑、多参考融合、文字排版；本机建议走托管版 / API</td></tr></tbody>
+    </table></div>
+    <div class="warn">
+      <b>Ming 的定位：</b>1095 分来自 11-25 初步快照，开放权重第 1；强项是 UI/电商/信息图 + RGBA + 文字，但它只有单参考设计编辑，
+      <b>没有 mask / 多参考 / 扩图</b>。通用编辑仍优先 Qwen 2.1（透明 + 多参考）或 Fibo（指令精修）。
+    </div>
+    <div class="warn" style="border-left-color:#c2335b">
+      <b>Ideogram 4.6 Dev（12-17 增补）：</b>9.3B 文生图 + 精确编辑同一 checkpoint，主打连续多轮局部修改与多参考融合；
+      但 <b>1818 分是托管版 4.6 Precise Edit（含未开放的托管侧系统），官方明确 Dev 成绩不同</b>，且权重在年营收 100 万美元外不可商用、封装 API / 托管需另签；
+      官方量化门槛为单卡 24GB，本机 2060S 8GB 不建议下载，体验走托管版。
+    </div>
+  </div>
+
+  <h2>二、社区热度 <span class="s">综合指数 = HF 下载 30% + Civitai 微调 25% + 社区讨论 25% + 框架生态 20%</span></h2>
+  <div class="card">
+    <div class="bars">
+      <div class="bar"><span class="bl">Krea 2</span><div class="bt"><div class="bf" style="width:88%;background:#c98b74"></div></div><span class="bv">88 · 最热</span></div>
+      <div class="bar"><span class="bl">Qwen Image 2.1</span><div class="bt"><div class="bf" style="width:86%;background:#e0a15a"></div></div><span class="bv">86 · 开源最活跃</span></div>
+      <div class="bar"><span class="bl">FLUX 3 Klein</span><div class="bt"><div class="bf" style="width:78%;background:#4fbfa0"></div></div><span class="bv">78 · 讨论极高</span></div>
+      <div class="bar"><span class="bl">Ming Image 0.2</span><div class="bt"><div class="bf" style="width:64%;background:#a98bd6"></div></div><span class="bv">64 · 快速升温</span></div>
+      <div class="bar"><span class="bl">MOSS Image</span><div class="bt"><div class="bf" style="width:58%;background:#a8c06a"></div></div><span class="bv">58 · 小众硬核</span></div>
+      <div class="bar"><span class="bl">Fibo 2.0</span><div class="bt"><div class="bf" style="width:47%;background:#6fa3cc"></div></div><span class="bv">47 · 最冷</span></div>
+      <div class="bar"><span class="bl">Ideogram 4.6 Dev †</span><div class="bt"><div class="bf" style="width:64%;background:#e05a7e"></div></div><span class="bv">首周观察 64 · 不参与 12-12 排名</span></div>
+    </div>
+    <div class="tbl" style="margin-top:14px">
+      <table style="min-width:1120px">
+        <thead><tr><th>模型</th><th>综合热度</th><th>HF 月下载</th><th>Civitai 微调</th><th>讨论热度</th><th>框架 / 量化</th><th>社区风向</th></tr></thead>
+        <tbody>
+          <tr><td class="mname">Krea 2</td><td class="num">88</td><td class="num">百万级</td><td class="num">200+</td><td>高</td><td>v0.26+ 原生 / 社区 GGUF</td><td class="use">最好玩：风格 LoRA 与混合 checkpoint 更新最快，AA 样本量 14,513 居六款之首</td></tr>
+          <tr><td class="mname">Qwen Image 2.1</td><td class="num">86</td><td class="num">百万级</td><td class="num">100+</td><td>高</td><td>原生 5 模板 / GGUF Q4–Q8</td><td class="use">开源友好 + 中文生态，编辑向讨论最活跃；商用授权是主要抱怨点</td></tr>
+          <tr><td class="mname">FLUX 3 Klein</td><td class="num">78</td><td class="num">百万级</td><td class="num">&lt; 20</td><td>极高</td><td>首日原生 / TRT-LLM 齐备</td><td class="use">叫好但微调受 Kommunity 许可束缚，热度集中在官方与工作流，二次创作少</td></tr>
+          <tr><td class="mname">Ming Image 0.2</td><td class="num">64</td><td class="num">数十万级</td><td class="num">&lt; 10</td><td>快速升温</td><td>原生模板 / GGUF 进行中</td><td class="use">AA 1095 带来的关注度远高于可用度：发布两周，LoRA 与量化仍在补齐</td></tr>
+          <tr><td class="mname">MOSS Image</td><td class="num">58</td><td class="num">十万级</td><td class="num">30+</td><td>中</td><td>插件形态 / 社区 GGUF</td><td class="use">文字排版圈口碑好，但 AA 双榜缺席拖低大众热度，属于小众硬核</td></tr>
+          <tr><td class="mname">Fibo 2.0</td><td class="num">47</td><td class="num">十万级</td><td class="num">&lt; 10</td><td>低</td><td>PR 节点（开发版）</td><td class="use">企业合规路线，CC BY-NC 限制再分发，社区声量最小，讨论集中在 B 端采购</td></tr>
+          <tr><td class="mname">Ideogram 4.6 Dev <span class="tag">12-17 增补</span></td><td class="num">64†</td><td class="num">首周未取稳</td><td class="num">极少</td><td>发布周高</td><td>官方仓库 / ComfyUI / 社区 MLX</td><td class="use">开放权重精确编辑话题度高，但非商用协议与 24GB 门槛限制本地普及；发布满月后用真实 HF / Civitai 数据复评</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="warn">
+      <b>口径：</b>下载量与 Civitai 数量是 2026-12-12 各平台公开页面的<b>量级观察 / 估算</b>，非官方披露；综合指数是四维加权合成值，只用于横向比冷热，不可当绝对指标。
+      本机证据见下节：Krea 2 已有 4 个社区 checkpoint + 11 个风格 LoRA，Qwen 有 UC 微调 / redcraftHybrid / NSFW LoRA，MOSS 有 pornmaster SFT 与 moodyMossMix v2/v3，Klein / Fibo / Ming 仅官方权重。
+      <b>热度 ≠ 适合你：</b>Krea 2 最热但没有编辑能力，Fibo 最冷却是编辑榜开放权重第一。
+      Ideogram 4.6 Dev（†）为 2026-12-17 发布首周定性观察，HF 下载与 Civitai 微调数据尚未稳定，<b>不与 2026-12-12 六款快照同榜排名</b>。
+    </div>
+  </div>
+
+  <h2>三、本机模型资产 <span class="s">D:\ComfyUI\ComfyUI\models · 头部扫描，未加载权重</span></h2>
+  <div class="card">
+    <div class="bars"><div class="bar"><span class="bl">扩散模型</span><div class="bt"><div class="bf" style="width:62.8%;background:#5b8cff"></div></div><span class="bv">150.5 GB · 18 个</span></div><div class="bar"><span class="bl">文本编码器</span><div class="bt"><div class="bf" style="width:32.0%;background:#3fbf8f"></div></div><span class="bv">76.6 GB · 9 个</span></div><div class="bar"><span class="bl">LoRA</span><div class="bt"><div class="bf" style="width:4.2%;background:#e2a33d"></div></div><span class="bv">10.0 GB · 16 个</span></div><div class="bar"><span class="bl">VAE</span><div class="bt"><div class="bf" style="width:0.9%;background:#9b7bf0"></div></div><span class="bv">2.3 GB · 6 个</span></div><div class="bar"><span class="bl">SAM</span><div class="bt"><div class="bf" style="width:0.1%;background:#9aa3b2"></div></div><span class="bv">0.3 GB · 1 个</span></div><div class="bar"><span class="bl">预览 VAE</span><div class="bt"><div class="bf" style="width:0.0%;background:#b9c2d0"></div></div><span class="bv">0.0 GB · 1 个</span></div></div>
+    <div class="filters">
+      <input id="q" type="search" placeholder="搜索文件名 / 家族 / 精度 / 备注…" />
+      <button class="chip on" data-cat="全部">全部</button>
+      <button class="chip" data-cat="扩散模型">扩散模型</button>
+      <button class="chip" data-cat="文本编码器">文本编码器</button>
+      <button class="chip" data-cat="LoRA">LoRA</button>
+      <button class="chip" data-cat="VAE">VAE</button>
+      <button class="chip" data-cat="SAM">SAM</button>
+    </div>
+    <div class="cnt" id="cnt"></div>
+    <div class="tbl">
+      <table id="local">
+        <thead><tr><th>文件</th><th>类别</th><th>家族</th><th>精度</th><th>参数量</th><th>体积</th><th>bit/参数</th><th>结构</th><th>备注</th></tr></thead>
+        <tbody><tr data-cat="扩散模型" data-text="fibo2_edit_turbo_bf16.safetensors fibo2 官方 edit-turbo bf16"><td><b>fibo2_edit_turbo_bf16.safetensors</b><div class="sub">diffusion_models\fibo2\fibo2_edit_turbo_bf16.safetensors</div></td><td>扩散模型</td><td>Fibo2</td><td><span class="tag">BF16</span></td><td class="num">8.23B</td><td class="num">15.32 GB</td><td class="num">16.0</td><td>44 layers</td><td class="note">官方 edit-turbo bf16</td></tr><tr data-cat="扩散模型" data-text="qwen_image_2.1_bf16.safetensors qwen image 2.1 官方 bf16"><td><b>qwen_image_2.1_bf16.safetensors</b><div class="sub">diffusion_models\Qwen image 2.1\qwen_image_2.1_bf16.safetensors</div></td><td>扩散模型</td><td>Qwen Image 2.1</td><td><span class="tag">BF16</span></td><td class="num">7.12B</td><td class="num">13.25 GB</td><td class="num">16.0</td><td>32 transformer</td><td class="note">官方 bf16</td></tr><tr data-cat="扩散模型" data-text="moodykrea2mix_v70.safetensors krea2 社区混合 v7.0"><td><b>moodyKrea2Mix_v70.safetensors</b><div class="sub">diffusion_models\krea2\moodyKrea2Mix_v70.safetensors</div></td><td>扩散模型</td><td>Krea2</td><td><span class="tag">INT8 混合</span></td><td class="num">12.82B</td><td class="num">13.16 GB</td><td class="num">8.8</td><td>28 blocks</td><td class="note">社区混合 v7.0</td></tr><tr data-cat="扩散模型" data-text="moodykrea2mixuncensoredv8freev8_v80_int8.safetensors krea2 社区混合 v8.0 · int8"><td><b>moodyKrea2MixUncensoredV8FREEV8_v80_int8.safetensors</b><div class="sub">diffusion_models\krea2\moodyKrea2MixUncensoredV8FREEV8_v80_int8.safetensors</div></td><td>扩散模型</td><td>Krea2</td><td><span class="tag">INT8·convrot</span></td><td class="num">12.82B</td><td class="num">12.84 GB</td><td class="num">8.6</td><td>28 blocks</td><td class="note">社区混合 v8.0 · int8</td></tr><tr data-cat="扩散模型" data-text="redcraft23int8int4fp8_30krea2.safetensors krea2 redcraft · int8+int4+fp8"><td><b>redcraft23INT8INT4FP8_30Krea2.safetensors</b><div class="sub">diffusion_models\krea2\redcraft23INT8INT4FP8_30Krea2.safetensors</div></td><td>扩散模型</td><td>Krea2</td><td><span class="tag">INT8+INT4+FP8</span></td><td class="num">12.82B</td><td class="num">12.24 GB</td><td class="num">8.2</td><td>28 blocks</td><td class="note">RedCraft · INT8+INT4+FP8</td></tr><tr data-cat="扩散模型" data-text="redcraft23int8_30krea2.safetensors krea2 redcraft · int8"><td><b>redcraft23INT8_30Krea2.safetensors</b><div class="sub">diffusion_models\krea2\redcraft23INT8_30Krea2.safetensors</div></td><td>扩散模型</td><td>Krea2</td><td><span class="tag">INT8</span></td><td class="num">12.82B</td><td class="num">11.95 GB</td><td class="num">8.0</td><td>28 blocks</td><td class="note">RedCraft · INT8</td></tr><tr data-cat="扩散模型" data-text="fibo2_dev_int8_convrot.safetensors fibo2 官方 dev int8"><td><b>fibo2_dev_int8_convrot.safetensors</b><div class="sub">diffusion_models\fibo2\fibo2_dev_int8_convrot.safetensors</div></td><td>扩散模型</td><td>Fibo2</td><td><span class="tag">INT8·convrot</span></td><td class="num">8.23B</td><td class="num">7.83 GB</td><td class="num">8.2</td><td>44 layers</td><td class="note">官方 dev int8</td></tr><tr data-cat="扩散模型" data-text="fibo2_edit_turbo_int8_convrot.safetensors fibo2 官方 edit-turbo int8"><td><b>fibo2_edit_turbo_int8_convrot.safetensors</b><div class="sub">diffusion_models\fibo2\fibo2_edit_turbo_int8_convrot.safetensors</div></td><td>扩散模型</td><td>Fibo2</td><td><span class="tag">INT8·convrot</span></td><td class="num">8.23B</td><td class="num">7.83 GB</td><td class="num">8.2</td><td>44 layers</td><td class="note">官方 edit-turbo int8</td></tr><tr data-cat="扩散模型" data-text="qwen-image-2.1-uc-int8_convrot.safetensors qwen image 2.1 uc 微调（int8）"><td><b>qwen-image-2.1-UC-int8_convrot.safetensors</b><div class="sub">diffusion_models\Qwen image 2.1\qwen-image-2.1-UC-int8_convrot.safetensors</div></td><td>扩散模型</td><td>Qwen Image 2.1</td><td><span class="tag">INT8·convrot</span></td><td class="num">7.12B</td><td class="num">6.76 GB</td><td class="num">8.2</td><td>32 transformer</td><td class="note">UC 微调（int8）</td></tr><tr data-cat="扩散模型" data-text="redcrafthybridh3krea2t_redcraft30fixqw21t_int8.safetensors krea2 redcraft 混合"><td><b>redcraftHybridH3Krea2t_redcraft30Fixqw21t_int8.safetensors</b><div class="sub">diffusion_models\Qwen image 2.1\redcraftHybridH3Krea2t_redcraft30Fixqw21t_int8.safetensors</div></td><td>扩散模型</td><td>Krea2</td><td><span class="tag">INT8</span></td><td class="num">7.12B</td><td class="num">6.76 GB</td><td class="num">8.2</td><td>32 transformer</td><td class="note">RedCraft 混合</td></tr><tr data-cat="扩散模型" data-text="qwen_image_2.1_int8_convrot.safetensors qwen image 2.1 官方 int8"><td><b>qwen_image_2.1_int8_convrot.safetensors</b><div class="sub">diffusion_models\Qwen image 2.1\qwen_image_2.1_int8_convrot.safetensors</div></td><td>扩散模型</td><td>Qwen Image 2.1</td><td><span class="tag">INT8·convrot</span></td><td class="num">7.12B</td><td class="num">6.76 GB</td><td class="num">8.2</td><td>32 transformer</td><td class="note">官方 int8</td></tr><tr data-cat="扩散模型" data-text="ming_image_0.2_design_int8_convrot.safetensors ming image 0.2 ming design · image_model=ming_image"><td><b>ming_image_0.2_design_int8_convrot.safetensors</b><div class="sub">diffusion_models\ming_image_0.2_design_int8_convrot.safetensors</div></td><td>扩散模型</td><td>Ming Image 0.2</td><td><span class="tag">INT8·convrot</span></td><td class="num">6.16B</td><td class="num">5.75 GB</td><td class="num">8.0</td><td>30 layers</td><td class="note">Ming Design · image_model=ming_image</td></tr><tr data-cat="扩散模型" data-text="flux3-image-klein-int8-convrot.safetensors flux.3 klein 官方 f3-image-small"><td><b>flux3-image-klein-int8-convrot.safetensors</b><div class="sub">diffusion_models\flux3-image-klein-int8-convrot.safetensors</div></td><td>扩散模型</td><td>FLUX.3 Klein</td><td><span class="tag">INT8</span></td><td class="num">5.55B</td><td class="num">5.43 GB</td><td class="num">8.4</td><td>28 single</td><td class="note">官方 f3-image-small</td></tr><tr data-cat="扩散模型" data-text="model_73783_pornmastermosssftv1.vydk.safetensors moss image moss 社区 sft"><td><b>model_73783_pornmasterMossSFTV1.vYdK.safetensors</b><div class="sub">diffusion_models\moss\model_73783_pornmasterMossSFTV1.vYdK.safetensors</div></td><td>扩散模型</td><td>MOSS Image</td><td><span class="tag">INT8 混合</span></td><td class="num">5.08B</td><td class="num">5.04 GB</td><td class="num">8.5</td><td>2 blocks</td><td class="note">MOSS 社区 SFT</td></tr><tr data-cat="扩散模型" data-text="moss_image_base_int8_convrot.safetensors moss image moss base int8"><td><b>moss_image_base_int8_convrot.safetensors</b><div class="sub">diffusion_models\moss\moss_image_base_int8_convrot.safetensors</div></td><td>扩散模型</td><td>MOSS Image</td><td><span class="tag">INT8·convrot</span></td><td class="num">5.08B</td><td class="num">5.04 GB</td><td class="num">8.5</td><td>2 blocks</td><td class="note">MOSS base int8</td></tr><tr data-cat="扩散模型" data-text="moss_image_sft_int8_convrot.safetensors moss image moss sft int8"><td><b>moss_image_sft_int8_convrot.safetensors</b><div class="sub">diffusion_models\moss\moss_image_sft_int8_convrot.safetensors</div></td><td>扩散模型</td><td>MOSS Image</td><td><span class="tag">INT8·convrot</span></td><td class="num">5.08B</td><td class="num">5.04 GB</td><td class="num">8.5</td><td>2 blocks</td><td class="note">MOSS SFT int8</td></tr><tr data-cat="扩散模型" data-text="model_1811453_moodymossmixv225stepscfg3.pv7x.safetensors moss image moss 社区混合"><td><b>model_1811453_moodyMossMixV225STEPSCFG3.PV7X.safetensors</b><div class="sub">diffusion_models\moss\model_1811453_moodyMossMixV225STEPSCFG3.PV7X.safetensors</div></td><td>扩散模型</td><td>MOSS Image</td><td><span class="tag">INT8·convrot</span></td><td class="num">5.08B</td><td class="num">4.74 GB</td><td class="num">8.0</td><td>2 blocks</td><td class="note">MOSS 社区混合</td></tr><tr data-cat="扩散模型" data-text="moodymossmixfreedownload_v3325stepscfg3_int8.safetensors moss image moss 社区混合"><td><b>moodyMossMixFreeDownload_v3325STEPSCFG3_int8.safetensors</b><div class="sub">diffusion_models\moss\moodyMossMixFreeDownload_v3325STEPSCFG3_int8.safetensors</div></td><td>扩散模型</td><td>MOSS Image</td><td><span class="tag">INT8·convrot</span></td><td class="num">5.08B</td><td class="num">4.74 GB</td><td class="num">8.0</td><td>2 blocks</td><td class="note">MOSS 社区混合</td></tr><tr data-cat="文本编码器" data-text="qwen3vl_8b_bf16.safetensors qwen3-vl 8b qwen3-vl 8b bf16"><td><b>qwen3vl_8b_bf16.safetensors</b><div class="sub">text_encoders\qwen3vl_8b_bf16.safetensors</div></td><td>文本编码器</td><td>Qwen3-VL 8B</td><td><span class="tag">BF16</span></td><td class="num">8.77B</td><td class="num">16.33 GB</td><td class="num">16.0</td><td>27 blocks</td><td class="note">Qwen3-VL 8B bf16</td></tr><tr data-cat="文本编码器" data-text="ming_image_0.2_ling_mini_2.0_w4a8.safetensors ling mini 2.0 ming 编码器 w4a8"><td><b>ming_image_0.2_ling_mini_2.0_w4a8.safetensors</b><div class="sub">text_encoders\ming_image_0.2_ling_mini_2.0_w4a8.safetensors</div></td><td>文本编码器</td><td>Ling mini 2.0</td><td><span class="tag">W4A8</span></td><td class="num">11.67B</td><td class="num">11.93 GB</td><td class="num">8.8</td><td>32 blocks</td><td class="note">Ming 编码器 W4A8</td></tr><tr data-cat="文本编码器" data-text="qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors qwen3.5 9b qwen 2.1 pe 编码器"><td><b>qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors</b><div class="sub">text_encoders\qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors</div></td><td>文本编码器</td><td>Qwen3.5 9B</td><td><span class="tag">INT8·convrot</span></td><td class="num">9.41B</td><td class="num">8.82 GB</td><td class="num">8.1</td><td>27 blocks</td><td class="note">Qwen 2.1 PE 编码器</td></tr><tr data-cat="文本编码器" data-text="qwen3vl_8b_int8_convrot.safetensors qwen3-vl 8b qwen3-vl 8b int8"><td><b>qwen3vl_8b_int8_convrot.safetensors</b><div class="sub">text_encoders\qwen3vl_8b_int8_convrot.safetensors</div></td><td>文本编码器</td><td>Qwen3-VL 8B</td><td><span class="tag">INT8·convrot</span></td><td class="num">8.77B</td><td class="num">8.71 GB</td><td class="num">8.5</td><td>27 blocks</td><td class="note">Qwen3-VL 8B int8</td></tr><tr data-cat="文本编码器" data-text="qwen3vl_4b_bf16.safetensors qwen3-vl 4b qwen3-vl 4b bf16"><td><b>qwen3vl_4b_bf16.safetensors</b><div class="sub">text_encoders\qwen3vl_4b_bf16.safetensors</div></td><td>文本编码器</td><td>Qwen3-VL 4B</td><td><span class="tag">BF16</span></td><td class="num">4.44B</td><td class="num">8.27 GB</td><td class="num">16.0</td><td>24 blocks</td><td class="note">Qwen3-VL 4B bf16</td></tr><tr data-cat="文本编码器" data-text="qwen3.5_9b_w4a8_gptq.safetensors qwen3.5 9b qwen3.5 9b w4a8"><td><b>qwen3.5_9b_w4a8_gptq.safetensors</b><div class="sub">text_encoders\qwen3.5_9b_w4a8_gptq.safetensors</div></td><td>文本编码器</td><td>Qwen3.5 9B</td><td><span class="tag">W4A8</span></td><td class="num">6.63B</td><td class="num">6.84 GB</td><td class="num">8.9</td><td>27 blocks</td><td class="note">Qwen3.5 9B W4A8</td></tr><tr data-cat="文本编码器" data-text="qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors qwen3.5 9b flux3 提示词增强"><td><b>qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors</b><div class="sub">text_encoders\qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors</div></td><td>文本编码器</td><td>Qwen3.5 9B</td><td><span class="tag">W4A8</span></td><td class="num">6.63B</td><td class="num">6.26 GB</td><td class="num">8.1</td><td>27 blocks</td><td class="note">FLUX3 提示词增强</td></tr><tr data-cat="文本编码器" data-text="qwen3vl_4b_fp8_scaled.safetensors qwen3-vl 4b qwen3-vl 4b fp8"><td><b>qwen3vl_4b_fp8_scaled.safetensors</b><div class="sub">text_encoders\qwen3vl_4b_fp8_scaled.safetensors</div></td><td>文本编码器</td><td>Qwen3-VL 4B</td><td><span class="tag">FP8</span></td><td class="num">4.44B</td><td class="num">4.88 GB</td><td class="num">9.5</td><td>24 blocks</td><td class="note">Qwen3-VL 4B FP8</td></tr><tr data-cat="文本编码器" data-text="qwen3vl_4b_int8_convrot.safetensors qwen3-vl 4b qwen3-vl 4b int8"><td><b>qwen3vl_4b_int8_convrot.safetensors</b><div class="sub">text_encoders\qwen3vl_4b_int8_convrot.safetensors</div></td><td>文本编码器</td><td>Qwen3-VL 4B</td><td><span class="tag">INT8·convrot</span></td><td class="num">4.44B</td><td class="num">4.52 GB</td><td class="num">8.8</td><td>24 blocks</td><td class="note">Qwen3-VL 4B int8</td></tr><tr data-cat="LoRA" data-text="krea2_identity_edit_v2.safetensors krea2 lora 压缩自 krea2_restage_s3d_b45h15.safetensors · rank 256"><td><b>krea2_identity_edit_v2.safetensors</b><div class="sub">loras\krea2_identity_edit_v2.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">BF16</span></td><td class="num">0.91B</td><td class="num">1.70 GB</td><td class="num">16.0</td><td>28 blocks</td><td class="note">压缩自 krea2_restage_S3D_b45h15.safetensors · rank 256</td></tr><tr data-cat="LoRA" data-text="krea2_general_edit_v2.safetensors krea2 lora krea2 通用编辑 lora · rank 256"><td><b>krea2_general_edit_v2.safetensors</b><div class="sub">loras\krea2_general_edit_v2.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">BF16</span></td><td class="num">0.91B</td><td class="num">1.70 GB</td><td class="num">16.0</td><td>28 blocks</td><td class="note">Krea2 通用编辑 LoRA · rank 256</td></tr><tr data-cat="LoRA" data-text="krea2_identity_edit_v1_2.safetensors krea2 lora krea2 身份编辑 lora · rank 256"><td><b>krea2_identity_edit_v1_2.safetensors</b><div class="sub">loras\krea2_identity_edit_v1_2.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F16</span></td><td class="num">0.91B</td><td class="num">1.70 GB</td><td class="num">16.0</td><td>28 blocks</td><td class="note">Krea2 身份编辑 LoRA · rank 256</td></tr><tr data-cat="LoRA" data-text="krea2_turbo_lora_rank_64_bf16.safetensors krea2 lora krea2 加速 lora · rank 64"><td><b>krea2_turbo_lora_rank_64_bf16.safetensors</b><div class="sub">loras\krea2_turbo_lora_rank_64_bf16.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">BF16</span></td><td class="num">0.23B</td><td class="num">0.44 GB</td><td class="num">16.0</td><td>28 blocks</td><td class="note">Krea2 加速 LoRA · rank 64</td></tr><tr data-cat="LoRA" data-text="krea2_darkbrush.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_darkbrush.safetensors</b><div class="sub">loras\krea2_darkbrush.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_dotmatrix.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_dotmatrix.safetensors</b><div class="sub">loras\krea2_dotmatrix.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_kidsdrawing.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_kidsdrawing.safetensors</b><div class="sub">loras\krea2_kidsdrawing.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_neondrip.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_neondrip.safetensors</b><div class="sub">loras\krea2_neondrip.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_rainywindow.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_rainywindow.safetensors</b><div class="sub">loras\krea2_rainywindow.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_retroanime.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_retroanime.safetensors</b><div class="sub">loras\krea2_retroanime.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_softwatercolor.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_softwatercolor.safetensors</b><div class="sub">loras\krea2_softwatercolor.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_sunsetblur.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_sunsetblur.safetensors</b><div class="sub">loras\krea2_sunsetblur.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="krea2_vintagetarot.safetensors krea2 lora krea2 风格 lora · rank 32"><td><b>krea2_vintagetarot.safetensors</b><div class="sub">loras\krea2_vintagetarot.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F32</span></td><td class="num">0.12B</td><td class="num">0.44 GB</td><td class="num">32.0</td><td>28 transformer</td><td class="note">Krea2 风格 LoRA · rank 32</td></tr><tr data-cat="LoRA" data-text="moss_image_edit_lora_rank_64_bf16.safetensors moss lora moss 编辑 lora · rank 64"><td><b>moss_image_edit_lora_rank_64_bf16.safetensors</b><div class="sub">loras\moss_image_edit_lora_rank_64_bf16.safetensors</div></td><td>LoRA</td><td>MOSS LoRA</td><td><span class="tag">BF16</span></td><td class="num">0.15B</td><td class="num">0.28 GB</td><td class="num">16.0</td><td>42 layers</td><td class="note">MOSS 编辑 LoRA · rank 64</td></tr><tr data-cat="LoRA" data-text="krea2-mobile-snapshot-v2.safetensors krea2 lora qwen image 2 lora · 2000 步"><td><b>krea2-mobile-snapshot-v2.safetensors</b><div class="sub">loras\krea2-mobile-snapshot-v2.safetensors</div></td><td>LoRA</td><td>Krea2 LoRA</td><td><span class="tag">F16</span></td><td class="num">0.11B</td><td class="num">0.21 GB</td><td class="num">16.0</td><td>28 blocks</td><td class="note">Qwen Image 2 LoRA · 2000 步</td></tr><tr data-cat="LoRA" data-text="nsfw qwen by thesealpacas v2.safetensors qwen lora qwen image 2 lora · 2000 步"><td><b>NSFW Qwen by TheseAlpacas V2.safetensors</b><div class="sub">loras\NSFW Qwen by TheseAlpacas V2.safetensors</div></td><td>LoRA</td><td>Qwen LoRA</td><td><span class="tag">BF16</span></td><td class="num">0.04B</td><td class="num">0.07 GB</td><td class="num">16.0</td><td>32 transformer</td><td class="note">Qwen Image 2 LoRA · 2000 步</td></tr><tr data-cat="VAE" data-text="qwen_image_2.1_vae_bf16.safetensors qwen 2.1 vae qwen 2.1 vae"><td><b>qwen_image_2.1_vae_bf16.safetensors</b><div class="sub">vae\qwen_image_2.1_vae_bf16.safetensors</div></td><td>VAE</td><td>Qwen 2.1 VAE</td><td><span class="tag">BF16</span></td><td class="num">0.34B</td><td class="num">0.63 GB</td><td class="num">16.0</td><td>—</td><td class="note">Qwen 2.1 VAE</td></tr><tr data-cat="VAE" data-text="texture_fix_vae_for_qwen_image_2.1_bf16.safetensors qwen 2.1 vae qwen 2.1 细节修正 vae"><td><b>texture_fix_vae_for_qwen_image_2.1_bf16.safetensors</b><div class="sub">vae\texture_fix_vae_for_qwen_image_2.1_bf16.safetensors</div></td><td>VAE</td><td>Qwen 2.1 VAE</td><td><span class="tag">BF16</span></td><td class="num">0.34B</td><td class="num">0.63 GB</td><td class="num">16.0</td><td>—</td><td class="note">Qwen 2.1 细节修正 VAE</td></tr><tr data-cat="VAE" data-text="flux2-vae.safetensors flux.2 vae flux.2 vae"><td><b>flux2-vae.safetensors</b><div class="sub">vae\flux2-vae.safetensors</div></td><td>VAE</td><td>FLUX.2 VAE</td><td><span class="tag">F32</span></td><td class="num">0.08B</td><td class="num">0.31 GB</td><td class="num">32.0</td><td>—</td><td class="note">FLUX.2 VAE</td></tr><tr data-cat="VAE" data-text="ming_image_vae_bf16.safetensors ming vae ming vae"><td><b>ming_image_vae_bf16.safetensors</b><div class="sub">vae\ming_image_vae_bf16.safetensors</div></td><td>VAE</td><td>Ming VAE</td><td><span class="tag">BF16</span></td><td class="num">0.13B</td><td class="num">0.24 GB</td><td class="num">16.0</td><td>—</td><td class="note">Ming VAE</td></tr><tr data-cat="VAE" data-text="qwen_image_vae.safetensors qwen 1 vae qwen 1 vae（krea2）"><td><b>qwen_image_vae.safetensors</b><div class="sub">vae\qwen_image_vae.safetensors</div></td><td>VAE</td><td>Qwen 1 VAE</td><td><span class="tag">BF16</span></td><td class="num">0.13B</td><td class="num">0.24 GB</td><td class="num">16.0</td><td>—</td><td class="note">Qwen 1 VAE（Krea2）</td></tr><tr data-cat="VAE" data-text="flux2-vae_small.safetensors flux.2 vae flux.2 小 vae（moss）"><td><b>flux2-vae_small.safetensors</b><div class="sub">vae\flux2-vae_small.safetensors</div></td><td>VAE</td><td>FLUX.2 VAE</td><td><span class="tag">F32</span></td><td class="num">0.06B</td><td class="num">0.23 GB</td><td class="num">32.0</td><td>—</td><td class="note">FLUX.2 小 VAE（MOSS）</td></tr><tr data-cat="SAM" data-text="sam_vit_b_01ec64.pth sam sam vit-b · 旧版 pickle"><td><b>sam_vit_b_01ec64.pth</b><div class="sub">sams\sam_vit_b_01ec64.pth</div></td><td>SAM</td><td>SAM</td><td><span class="tag">—</span></td><td class="num">—</td><td class="num">0.26 GB</td><td class="num">—</td><td>—</td><td class="note">SAM ViT-B · 旧版 pickle</td></tr><tr data-cat="预览 VAE" data-text="taeqwenimage21_academiasd.safetensors 预览 vae 预览 vae（tae）"><td><b>TAEQwenImage21_AcademiaSD.safetensors</b><div class="sub">vae_approx\TAEQwenImage21_AcademiaSD.safetensors</div></td><td>预览 VAE</td><td>预览 VAE</td><td><span class="tag">F16</span></td><td class="num">0.00B</td><td class="num">0.00 GB</td><td class="num">16.0</td><td>—</td><td class="note">预览 VAE（TAE）</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>四、删减与落地建议</h2>
+  <div class="card">
+    <div class="warn" style="border-left-color:var(--red)">
+      <b>首选删除：</b>fibo2_edit_turbo_bf16.safetensors（15.32 GB）——与同目录 int8 版（7.83 GB）功能完全重复；
+      4 步蒸馏下 bf16/int8 差异最小，回收 15.32 GB 且不损失独有能力。
+    </div>
+    <div class="warn" style="border-left-color:#c2335b">
+      <b>不建议新增下载：</b>Ideogram 4.6 Dev 最低 NF4 整包约 14GB、官方门槛单卡 24GB，本机 2060S 8GB + 32GB 内存做层卸载也无实用速度，且权重限非商用；
+      想体验连续精确编辑优先使用托管版 / API，本地编辑继续用 Qwen-Image 2.1 与 Fibo 2.0。
+    </div>
+    <div class="foot">
+      备选：qwen3vl_4b_fp8_scaled（4.88 GB，同家族已有 int8 4.52 GB）· krea2_identity_edit_v1_2（1.70 GB，被 v2 取代）·
+      qwen-image-2.1-UC-int8 或 redcraftHybrid（6.76 GB，与官方 int8 只差微调）。
+      <br>配套关系：Krea2 → Qwen3-VL-4B + qwen_image_vae；Qwen2.1 → Qwen3-VL-8B + qwen_image_2.1_vae；
+      Fibo/Klein → Qwen3-VL-4B + FLUX.2 VAE；MOSS → Qwen3.5-9B + flux2-vae_small；Ming → Ling mini 2.0 + ming VAE。
+    </div>
+  </div>
+
+  <div class="foot">
+    数据来源：v5 对比报告（原六款模型规格 / AA 评分 / 社区热度，2026-12-12 快照）+ 本机扫描（51 个文件 / 239.64 GB）；Ideogram 4.6 Dev 为 2026-12-17 增补（总表第 7 列 + 完整报告第 8B 章），来源为官方模型页 / Hugging Face / GitHub 及 2026-12-08 Rapidata 榜报道。
+    运行显存 ≠ 文件体积；AA Elo 请以置信区间是否重叠为准；社区热度为平台量级观察与加权估算，非官方统计；Ideogram 的 Rapidata 1818 分为托管版成绩，不代表开放权重 Dev。
+  </div>
+
+<script>
+(function () {
+  var q = document.getElementById('q');
+  var cnt = document.getElementById('cnt');
+  var cat = '全部';
+  var chips = document.querySelectorAll('.chip');
+  var rows = document.querySelectorAll('#local tbody tr');
+  function apply() {
+    var text = (q.value || '').trim().toLowerCase();
+    var n = 0;
+    rows.forEach(function (r) {
+      var okCat = (cat === '全部' || r.getAttribute('data-cat') === cat);
+      var okText = !text || (r.getAttribute('data-text') || '').indexOf(text) >= 0;
+      var show = okCat && okText;
+      r.style.display = show ? '' : 'none';
+      if (show) n++;
+    });
+    cnt.textContent = '显示 ' + n + ' / ' + rows.length + ' 条';
+  }
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () {
+      chips.forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      cat = c.getAttribute('data-cat') || '全部';
+      apply();
+    });
+  });
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
+
+<div class="fullwrap" id="fullWrap">
+  <div class="fullTop">
+    <b>完整报告 · v5</b>
+    <span class="sub">来源 integrations/models-report/生图模型对比_Flux3Klein_QwenImage2.1_Fibo2_Krea2_MOSS-Image_v5.html（原样嵌入 · 浅色版）</span>
+    <button id="closeFull" type="button">关闭</button>
+  </div>
+  <iframe id="fullFrame" title="完整报告"></iframe>
+</div>
+
+<script>
+// 完整报告覆盖层：懒加载 iframe，首次点开才读 1.2 MB 页面
+(function () {
+  var wrap = document.getElementById('fullWrap');
+  var frame = document.getElementById('fullFrame');
+  document.getElementById('openFull').addEventListener('click', function () {
+    if (!frame.getAttribute('src')) frame.setAttribute('src', 'models-full.html');
+    wrap.classList.add('on');
+  });
+  document.getElementById('closeFull').addEventListener('click', function () {
+    wrap.classList.remove('on');
+  });
+})();
+</script>
+</body>
+</html>

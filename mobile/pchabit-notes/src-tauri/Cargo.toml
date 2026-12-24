@@ -1,0 +1,34 @@
+[package]
+name = "pchabit-notes-mobile"
+version = "1.1.7"
+description = "PChabit 便签安卓端（Tauri 2 + WebDAV 同步）"
+edition = "2021"
+rust-version = "1.77"
+
+# 移动端必须是 lib（安卓 .so / iOS .a），桌面 main.rs 只做薄入口。
+[lib]
+name = "pchabit_notes_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# 与桌面端共用同一份 LWW + 墓碑合并协议（无 SQLite/网络依赖）。
+pchabit-notes-core = { path = "../../../rust/pchabit-notes-core" }
+
+# 仅 Android：通过 JNI 调 FileProvider + 系统包安装器（opener 插件不支持私有 APK 安装）。
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

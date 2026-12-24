@@ -1,0 +1,593 @@
+<script>
+(function(){
+  var C = { klein:'#17604f', qwen:'#b5651d', fibo:'#3d6b8f', krea:'#8a5a44', moss:'#6b7d3f',
+            gray:'#98a0ac', dgray:'#6b7280', orange:'#e08a2e', blue:'#3b5bff', red:'#c62828',
+            purple:'#7c3aed', green:'#0a8f5c' };
+  var charts = [];
+  /* 渲染器：默认 canvas（ECharts 最成熟路径）；URL 加 ?svg=1 可切换为 SVG 矢量渲染（便于打印/无损缩放） */
+  var RENDERER = /[?&]svg=1/.test(window.location.search) ? 'svg' : 'canvas';
+  function mk(id, option){
+    var el = document.getElementById(id);
+    if(!el || typeof echarts === 'undefined') return null;
+    try{
+      var ch = echarts.init(el, null, { renderer: RENDERER });
+      ch.setOption(option);
+      charts.push(ch);
+      return ch;
+    }catch(e){
+      /* 单图失败不影响其余图表：就地提示并继续 */
+      if(window.console && console.error) console.error('[chart] ' + id + ' 渲染失败: ' + (e && e.message));
+      var warn = document.createElement('div');
+      warn.style.cssText = 'padding:14px;font-size:12.5px;color:#c62828;background:#fdecec;border-radius:8px;line-height:1.6';
+      warn.textContent = '图表「' + id + '」渲染失败：' + (e && e.message) + '（其余图表不受影响）';
+      if(el.parentNode) el.parentNode.insertBefore(warn, el);
+      return null;
+    }
+  }
+  var tip = { trigger:'axis', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0,
+              textStyle:{color:'#fff', fontSize:12}, axisPointer:{type:'shadow'} };
+  var catAxisLabel = { fontSize:11, interval:0, width:170, overflow:'break' };
+
+  /* ============ 图 3-1 开放权重三强微观对比 ============ */
+  (function(){
+    var names = ['FLUX 3 Klein\n（开放权重 #1）','Qwen-Image 2.1\n（#2）','Fibo 2.0\n（#3）','Ideogram 4.0\n（对照基线）','FLUX.2 [dev]\n（榜单锚点固定 1000）'];
+    var vals  = [1043, 1042, 1039, 1026, 1000];
+    var lows  = [1031, 1030, 1027, 1016, 1000];
+    var highs = [1055, 1054, 1051, 1036, 1000];
+    var cols  = [C.klein, C.qwen, C.fibo, C.gray, C.dgray];
+    mk('ch-open-t2i', {
+      grid:{left:150, right:56, top:16, bottom:34},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){
+          if(p.seriesType === 'custom'){ return '95% 置信区间<br/>' + p.value[1] + ' – ' + p.value[2]; }
+          var i = p.dataIndex;
+          return names[i].replace('\n','<br/>') + '<br/>Elo <b>' + vals[i] + '</b><br/>区间 ' + lows[i] + ' – ' + highs[i];
+        }},
+      xAxis:{ type:'value', min:960, max:1080, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:11}},
+      yAxis:{ type:'category', data:names, inverse:true, axisLabel:{fontSize:11.5, lineHeight:15}, axisTick:{show:false}},
+      series:[
+        { type:'bar', barWidth:22, data:vals.map(function(v,i){ return {value:v, itemStyle:{color:cols[i], borderRadius:[0,5,5,0]}};}),
+          label:{show:true, position:'right', formatter:function(p){ return p.value + ' ±' + (highs[p.dataIndex]-vals[p.dataIndex]); }, fontSize:11.5, fontWeight:700},
+          markArea:{ silent:true, itemStyle:{color:'rgba(23,96,79,.06)'},
+            data:[[{xAxis:1031},{xAxis:1055}]] },
+          markLine:{ silent:true, symbol:'none', lineStyle:{color:C.green, type:'dashed', width:1.4},
+            label:{formatter:'三强共同区间 1031–1051（统计上并列）', fontSize:10, color:C.green, position:'insideEndBottom'},
+            data:[{xAxis:1031}] } },
+        { type:'custom', z:20, encode:{x:[1,2], y:0},
+          renderItem:function(params, api){
+            var idx = api.value(0);
+            var lo = api.coord([api.value(1), idx]);
+            var hi = api.coord([api.value(2), idx]);
+            if(!lo || !hi) return;
+            var h = 6, col = cols[idx] || C.gray;
+            return { type:'group', children:[
+              { type:'line', shape:{x1:lo[0], y1:lo[1], x2:hi[0], y2:hi[1]}, style:{stroke:'#1a1f2c', lineWidth:1.6} },
+              { type:'line', shape:{x1:lo[0], y1:lo[1]-h, x2:lo[0], y2:lo[1]+h}, style:{stroke:'#1a1f2c', lineWidth:1.6} },
+              { type:'line', shape:{x1:hi[0], y1:hi[1]-h, x2:hi[0], y2:hi[1]+h}, style:{stroke:'#1a1f2c', lineWidth:1.6} }
+            ]};
+          },
+          data: vals.map(function(v,i){ return [i, lows[i], highs[i], v]; }) }
+      ]
+    });
+  })();
+
+  /* ============ 图 3-2 Elo 与 95% 置信区间误差棒 ============ */
+  (function(){
+    var rows = [
+      { n:'FLUX 3 Image（闭源大杯）', v:1122, ci:14 },
+      { n:'HunyuanImage 3.5 (Preview)', v:1093, ci:13 },
+      { n:'Qwen-Image-3.0-Pro', v:1091, ci:13 },
+      { n:'Fibo 2.0 ★', v:1088, ci:14, c:C.fibo },
+      { n:'Qwen-Image 2.1 ★', v:1081, ci:13, c:C.qwen },
+      { n:'FLUX 3 Image Klein ★', v:1072, ci:14, c:C.klein },
+      { n:'Qwen-Image-3.0', v:1068, ci:13 },
+      { n:'HunyuanImage 3.0 Instruct', v:1063, ci:13 },
+      { n:'FLUX.2 [klein] 9B', v:1015, ci:13 }
+    ];
+    mk('ch-errbar', {
+      grid:{left:170, right:40, top:34, bottom:40},
+      legend:{ top:2, right:6, itemWidth:12, itemHeight:8, textStyle:{fontSize:11}},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = rows[p.dataIndex]; return r.n + '<br/>编辑 Elo <b>' + r.v + '</b> ±' + r.ci + '<br/>区间 ' + (r.v - r.ci) + ' – ' + (r.v + r.ci); }},
+      xAxis:{ type:'value', min:960, max:1160, name:'AA 图片编辑 Elo', nameLocation:'middle', nameGap:26, nameTextStyle:{fontSize:11, color:'#5a6274'},
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:11} },
+      yAxis:{ type:'category', data:rows.map(function(r){ return r.n; }), inverse:true, axisLabel:{fontSize:11.5}, axisTick:{show:false} },
+      series:[
+        { name:'Elo 点估计', type:'scatter', symbolSize:11, encode:{x:1, y:0},
+          data:rows.map(function(r,i){ return [i, r.v]; }),
+          itemStyle:{ color:function(p){ return rows[p.dataIndex].c || C.gray; } } },
+        { name:'95% 置信区间', type:'custom', z:5, encode:{x:[1,2], y:0},
+          renderItem:function(params, api){
+            var i = api.value(0);
+            var a = api.coord([api.value(1), i]), b = api.coord([api.value(2), i]);
+            if(!a || !b) return;
+            var col = rows[i].c || C.gray; var h = 5;
+            return { type:'group', children:[
+              { type:'line', shape:{x1:a[0], y1:a[1], x2:b[0], y2:b[1]}, style:{stroke:col, lineWidth:2, opacity:.65} },
+              { type:'line', shape:{x1:a[0], y1:a[1]-h, x2:a[0], y2:a[1]+h}, style:{stroke:col, lineWidth:2, opacity:.65} },
+              { type:'line', shape:{x1:b[0], y1:b[1]-h, x2:b[0], y2:b[1]+h}, style:{stroke:col, lineWidth:2, opacity:.65} }
+            ]};
+          },
+          data:rows.map(function(r,i){ return [i, r.v - r.ci, r.v + r.ci]; }) }
+      ]
+    });
+  })();
+
+  /* ============ 图 3-3 质量 × 价格散点（Pareto） ============ */
+  (function(){
+    var d = [
+      ['GPT Image 2.5 Sunburst','max',1222,210.7,13014,'gpt'],
+      ['GPT Image 2.5 Flare','max',1207,210.7,12364,'gpt'],
+      ['GPT Image 2','high',1186,211.0,12835,'gpt'],
+      ['Nano Banana 2.1',null,1176,33.6,6210,'other'],
+      ['MAI-Image-2.6',null,1166,38.9,8342,'other'],
+      ['Grok Imagine Image 2.0',null,1166,60.0,7481,'other'],
+      ['Nano Banana 2',null,1140,67.0,16075,'other'],
+      ['Muse Image',null,1127,10.0,8479,'other'],
+      ['GPT Image 1.5','high',1123,133.0,12830,'gpt'],
+      ['MAI-Image-2.6-Flash',null,1119,19.5,5482,'other'],
+      ['Nano Banana Pro',null,1118,134.0,15174,'other'],
+      ['MAI-Image-2.5',null,1118,48.1,13789,'other'],
+      ['FLUX 3 Image',null,1117,48.0,6115,'other'],
+      ['MAI-Image-2.5-Pro',null,1114,108.5,12200,'other'],
+      ['Nano Banana 2 Lite',null,1107,33.6,15080,'other'],
+      ['Seedream 5.0 Pro',null,1100,90.0,11633,'other'],
+      ['Qwen-Image-3.0-Pro',null,1095,40.0,6332,'other'],
+      ['Qwen-Image-3.0',null,1070,30.0,6090,'other'],
+      ['Qwen-Image-2.1-Pro',null,1056,35.3,4970,'other'],
+      ['grok-imagine-image-quality',null,1049,50.0,16728,'other'],
+      ['FLUX 3 Image Klein ★',null,1043,9.0,5184,'klein'],
+      ['Fibo 2.0 ★',null,1039,32.0,5113,'fibo'],
+      ['Krea 2 Large ★',null,1034,60.0,14513,'krea'],
+      ['Qwen Image 2.0 Pro',null,1030,75.0,6138,'other'],
+      ['Qwen-Image-2.1-Turbo',null,1029,16.0,4625,'qwen'],
+      ['Ideogram 4.0 (Quality)',null,1026,100.0,10688,'other'],
+      ['FLUX.2 [flex]',null,1026,60.0,6082,'other'],
+      ['Krea 2 Medium Turbo',null,1020,15.0,6060,'krea'],
+      ['Krea 2 Medium',null,1012,30.0,14449,'krea'],
+      ['FLUX.2 [dev]（锚点）',null,1000,12.0,18040,'other'],
+      ['FLUX.2 [klein] 4B',null,837,14.0,6418,'other']
+    ];
+    var cmap = { klein:C.klein, qwen:C.qwen, fibo:C.fibo, krea:C.krea, gpt:C.dgray, other:C.gray };
+    mk('ch-pareto', {
+      grid:{left:56, right:34, top:22, bottom:52},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = d[p.dataIndex]; return '<b>' + r[0] + '</b><br/>AA 文生图 Elo：' + r[2] + '<br/>API 价格：$' + r[3] + ' /1K 图<br/>样本量：' + r[4].toLocaleString(); }},
+      xAxis:{ type:'log', min:4, max:260, name:'API 价格（$ / 1K 图，对数轴）', nameLocation:'middle', nameGap:30, nameTextStyle:{fontSize:11, color:'#5a6274'},
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5, formatter:function(v){ return '$' + v; }} },
+      yAxis:{ type:'value', min:800, max:1260, name:'AA 文生图 Elo', nameTextStyle:{fontSize:11, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { type:'scatter', encode:{x:3, y:2}, symbolSize:function(v){ return Math.max(9, Math.sqrt(v[4]) / 9); },
+          data:d.map(function(r){ return { value:r, itemStyle:{ color: cmap[r[5]], opacity: r[5]==='other' || r[5]==='gpt' ? .45 : .92,
+            borderColor:'#fff', borderWidth:1 } }; }),
+          label:{ show:true, position:'right', fontSize:10, color:'#5a6274',
+            formatter:function(p){ var c = p.data.value[5]; return (c==='klein'||c==='qwen'||c==='fibo'||c==='krea') ? p.data.value[0].replace(' ★','') : ''; } },
+          markLine:{ silent:true, symbol:'none', lineStyle:{color:C.green, type:'dashed', width:1.6}, label:{show:false},
+            data:[[{coord:[9,1043]},{coord:[33.6,1176]}],[{coord:[33.6,1176]},{coord:[210.7,1222]}]] } },
+        { type:'effectScatter', data:[{value:['Klein ★', 1043, 9, 5184]}], encode:{x:2, y:1}, symbolSize:16,
+          itemStyle:{color:C.klein}, rippleEffect:{scale:2.4}, silent:true, z:10, tooltip:{show:false} }
+      ]
+    });
+  })();
+
+  /* ============ 图 3-4 延迟对比（多口径） ============ */
+  (function(){
+    var rows = [
+      { n:'Klein · GB300 本地 16 步', v:0.55, c:C.klein, g:'本地' },
+      { n:'Klein · 5090 本地 1MP', v:4.0, c:C.klein, g:'本地' },
+      { n:'Klein · API 文生图（端到端）', v:4.54, c:'#1f8a6f', g:'API' },
+      { n:'Klein · API 图像编辑（端到端）', v:7.18, c:'#1f8a6f', g:'API' },
+      { n:'Klein · 5070 本地（INT8+蒸馏）', v:8.0, c:C.klein, g:'本地' },
+      { n:'Klein · 4070 本地（INT8+蒸馏）', v:8.9, c:C.klein, g:'本地' },
+      { n:'Krea 2 · SGLang 服务端吞吐折算', v:1.56, c:C.krea, g:'吞吐' },
+      { n:'Krea 2 · Large API 文生图', v:31.1, c:C.krea, g:'API' },
+      { n:'Klein · DGX Spark 本地 50 步', v:43.8, c:C.gray, g:'本地' },
+      { n:'Klein · 5070 本地 50 步 BF16', v:71.0, c:C.gray, g:'本地' },
+      { n:'Klein · 4070 本地 50 步 BF16', v:78.0, c:C.gray, g:'本地' }
+    ];
+    mk('ch-latency', {
+      grid:{left:210, right:60, top:16, bottom:36},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = rows[p.dataIndex]; return r.n + '<br/>口径：' + r.g + '<br/><b>' + r.v + ' 秒</b>' + (r.g==='吞吐' ? '（1 / 0.64 req/s，非单图延迟）' : ''); }},
+      xAxis:{ type:'log', min:0.4, max:110, name:'秒（对数轴）', nameLocation:'middle', nameGap:26, nameTextStyle:{fontSize:11, color:'#5a6274'},
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', data:rows.map(function(r){ return r.n; }), inverse:true, axisLabel:{fontSize:11.5, width:200, overflow:'break'}, axisTick:{show:false} },
+      series:[{ type:'bar', barWidth:15, data:rows.map(function(r){ return {value:r.v, itemStyle:{color:r.c, borderRadius:[0,4,4,0]}}; }),
+        label:{ show:true, position:'right', fontSize:10.5, fontWeight:700, formatter:function(p){ return p.value + 's'; } } }]
+    });
+  })();
+
+  /* ============ 图 3-5 编辑榜 Top 20 全貌 ============ */
+  (function(){
+    var d = [
+      ['GPT Image 2.5 Sunburst (max)',1199,'closed'],['GPT Image 2.5 Flare (max)',1182,'closed'],
+      ['MAI-Image-2.6',1151,'closed'],['Krea 3 (Ultra)',1151,'closed'],['Nano Banana 2.1',1151,'closed'],
+      ['MAI-Image-2.6-Flash',1144,'closed'],['GPT Image 2 (high)',1136,'closed'],['Seedream 5.0 Pro',1131,'closed'],
+      ['Muse Image',1129,'closed'],['MAI-Image-2.5',1127,'closed'],['Krea 3 (Fast)',1126,'closed'],
+      ['Nano Banana 2',1123,'closed'],['MAI-Image-2.5-Pro',1123,'closed'],['FLUX 3 Image',1122,'closed'],
+      ['GPT Image 1.5 (high)',1119,'closed'],['Grok Imagine Image 2.0',1117,'closed'],
+      ['Nano Banana Pro',1108,'closed'],['grok-imagine-image-quality',1095,'closed'],
+      ['HunyuanImage 3.5 (Preview)',1093,'closed'],['Qwen-Image-3.0-Pro',1091,'closed'],
+      ['MAI-Image-2.5-Flash',1091,'closed'],
+      ['Fibo 2.0 ★',1088,'fibo'],['Qwen-Image 2.1 ★',1081,'qwen'],['FLUX 3 Image Klein ★',1072,'klein']
+    ];
+    var cmap = { closed:C.gray, fibo:C.fibo, qwen:C.qwen, klein:C.klein };
+    mk('ch-edit-full', {
+      grid:{left:210, right:56, top:14, bottom:34},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = d[p.dataIndex]; return (p.dataIndex+1) + '. ' + r[0] + '<br/>AA 编辑 Elo <b>' + r[1] + '</b>' + (r[2]==='closed' ? '<br/><i>闭源 / API-only</i>' : '<br/><i>本次对比五款之一</i>'); }},
+      xAxis:{ type:'value', min:1040, max:1220, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', inverse:true, data:d.map(function(r){ return r[0]; }), axisLabel:{fontSize:11, width:200, overflow:'break'}, axisTick:{show:false} },
+      series:[{ type:'bar', barWidth:14,
+        data:d.map(function(r){ return { value:r[1], itemStyle:{ color:cmap[r[2]], borderRadius:[0,4,4,0] } }; }),
+        label:{ show:true, position:'right', fontSize:10.5, fontWeight:700,
+          formatter:function(p){ return p.value + (d[p.dataIndex][2] !== 'closed' ? '  ★' : ''); } },
+        markArea:{ silent:true, itemStyle:{ color:'rgba(23,96,79,.07)' },
+          data:[[{ yAxis:'Fibo 2.0 ★' },{ yAxis:'FLUX 3 Image Klein ★' }]] } }]
+    });
+  })();
+
+  /* ============ 图 3-6 文生图榜 Top 24 全貌 ============ */
+  (function(){
+    var d = [
+      ['GPT Image 2.5 Sunburst (max)',1222,'closed'],['GPT Image 2.5 Flare (max)',1207,'closed'],
+      ['GPT Image 2 (high)',1186,'closed'],['Nano Banana 2.1',1176,'closed'],['MAI-Image-2.6',1166,'closed'],
+      ['Grok Imagine Image 2.0',1166,'closed'],['Nano Banana 2',1140,'closed'],['Muse Image',1127,'closed'],
+      ['GPT Image 1.5 (high)',1123,'closed'],['MAI-Image-2.6-Flash',1119,'closed'],['Nano Banana Pro',1118,'closed'],
+      ['MAI-Image-2.5',1118,'closed'],['FLUX 3 Image',1117,'closed'],['MAI-Image-2.5-Pro',1114,'closed'],
+      ['Nano Banana 2 Lite',1107,'closed'],['Seedream 5.0 Pro',1100,'closed'],['Qwen-Image-3.0-Pro',1095,'closed'],
+      ['Qwen-Image-3.0',1070,'closed'],['Qwen-Image-2.1-Pro',1056,'closed'],['grok-imagine-image-quality',1049,'closed'],
+      ['FLUX 3 Image Klein ★',1043,'klein'],['Qwen-Image 2.1 ★',1042,'qwen'],['Fibo 2.0 ★',1039,'fibo'],
+      ['Krea 2 Large ★',1034,'krea'],['Qwen Image 2.0 Pro',1030,'closed'],['Qwen-Image-2.1-Turbo',1029,'closed']
+    ];
+    var cmap = { closed:C.gray, klein:C.klein, qwen:C.qwen, fibo:C.fibo, krea:C.krea };
+    mk('ch-t2i-full', {
+      grid:{left:210, right:56, top:14, bottom:34},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = d[p.dataIndex]; return (p.dataIndex+1) + '. ' + r[0] + '<br/>AA 文生图 Elo <b>' + r[1] + '</b>' + (r[2]==='closed' ? '<br/><i>闭源 / API-only</i>' : '<br/><i>本次对比五款之一</i>'); }},
+      xAxis:{ type:'value', min:1000, max:1250, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', inverse:true, data:d.map(function(r){ return r[0]; }), axisLabel:{fontSize:11, width:200, overflow:'break'}, axisTick:{show:false} },
+      series:[{ type:'bar', barWidth:14,
+        data:d.map(function(r){ return { value:r[1], itemStyle:{ color:cmap[r[2]], borderRadius:[0,4,4,0] } }; }),
+        label:{ show:true, position:'right', fontSize:10.5, fontWeight:700,
+          formatter:function(p){ return p.value + (d[p.dataIndex][2] !== 'closed' ? '  ★' : ''); } },
+        markLine:{ silent:true, symbol:'none', lineStyle:{color:C.blue, type:'dashed', width:1.4},
+          label:{ formatter:'开放权重三强分界带', fontSize:10, color:C.blue, position:'insideEndTop' }, data:[{xAxis:1043}] },
+        markArea:{ silent:true, itemStyle:{ color:'rgba(59,91,255,.07)' },
+          data:[[{ yAxis:'FLUX 3 Image Klein ★' },{ yAxis:'Krea 2 Large ★' }]] } }]
+    });
+  })();
+
+  /* ============ 图 4-1 GPU 生成时间 ============ */
+  (function(){
+    var cats = ['GB300','DGX Station','RTX 5090','RTX 5070','RTX 4070','DGX Spark'];
+    mk('ch-gpu-time', {
+      grid:{left:14, right:40, top:40, bottom:30, containLabel:true},
+      legend:{ top:2, textStyle:{fontSize:11} },
+      tooltip:tip,
+      xAxis:{ type:'category', data:cats, axisLabel:{fontSize:10.5, interval:0, rotate:18} },
+      yAxis:{ type:'log', name:'秒 / 图（对数）', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, min:0.4, max:120,
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { name:'16 步蒸馏 + INT8', type:'bar', barMaxWidth:30, data:[0.55, null, 4.0, 8.0, 8.9, null],
+          itemStyle:{color:C.orange, borderRadius:[4,4,0,0]}, label:{show:true, position:'top', fontSize:10, formatter:function(p){ return p.value ? p.value + 's' : ''; }} },
+        { name:'50 步 Base + BF16', type:'bar', barMaxWidth:30, data:[1.7, 1.7, null, 71.0, 78.0, 43.8],
+          itemStyle:{color:C.gray, borderRadius:[4,4,0,0]}, label:{show:true, position:'top', fontSize:10, formatter:function(p){ return p.value ? p.value + 's' : ''; }} }
+      ]
+    });
+  })();
+
+  /* ============ 图 4-2 推理步数对比（替代加速比，数据更完整） ============ */
+  (function(){
+    var models = ['FLUX 3 Klein','Qwen-Image 2.1','Fibo 2.0','Krea 2','MOSS-Image','Ming-Image 0.2'];
+    mk('ch-accel', {
+      grid:{left:14, right:20, top:40, bottom:30, containLabel:true},
+      legend:{ top:2, textStyle:{fontSize:11} },
+      tooltip:Object.assign({}, tip, { valueFormatter:function(v){ return v + ' 步'; } }),
+      xAxis:{ type:'category', data:models, axisLabel:{fontSize:11, interval:0, width:74, overflow:'break'} },
+      yAxis:{ type:'value', name:'推理步数', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { name:'质量档（官方默认）', type:'bar', barMaxWidth:30, data:[50, 40, 50, 52, 50], itemStyle:{color:C.gray, borderRadius:[4,4,0,0]},
+          label:{show:true, position:'top', fontSize:11, fontWeight:700,
+            formatter:function(p){ return p.value + ' 步'; }} },
+        { name:'加速档（蒸馏 / 少步数）', type:'bar', barMaxWidth:30, data:[16, 8, 4, 8, 8], itemStyle:{color:C.orange, borderRadius:[4,4,0,0]},
+          label:{show:true, position:'top', fontSize:11, fontWeight:700,
+            formatter:function(p){ return p.value + ' 步'; }} }
+      ]
+    });
+  })();
+
+  /* ============ 图 4-3 权重体积 × 8GB 门槛 ============ */
+  (function(){
+    var models = ['FLUX 3 Klein','MOSS-Image','Qwen-Image 2.1','Krea 2','Fibo 2.0'];
+    mk('ch-vram', {
+      grid:{left:14, right:20, top:40, bottom:30, containLabel:true},
+      legend:{ top:2, textStyle:{fontSize:11} },
+      tooltip:Object.assign({}, tip, { valueFormatter:function(v){ return v + ' GB'; } }),
+      xAxis:{ type:'category', data:models, axisLabel:{fontSize:11, interval:0, width:74, overflow:'break'} },
+      yAxis:{ type:'value', name:'权重体积（GB）', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { name:'BF16 权重', type:'bar', stack:'v', barMaxWidth:44, data:[11.2, 10.2, 16.0, 24.0, 16.25],
+          itemStyle:{color:'#c9d2e3'}, label:{show:true, position:'inside', fontSize:10, color:'#3a4157'} },
+        { name:'常用低比特档', type:'bar', stack:'v', barMaxWidth:44, data:[5.6, 5.4, 4.4, 12.0, 8.0],
+          itemStyle:{color:C.blue}, label:{show:true, position:'inside', fontSize:10, color:'#fff'},
+          markLine:{ silent:true, symbol:'none', lineStyle:{color:C.red, width:2},
+            label:{ formatter:'8GB 消费卡门槛', fontSize:10.5, color:C.red, position:'insideEndTop' }, data:[{yAxis:8}] } }
+      ]
+    });
+  })();
+
+  /* ============ 图 4-4 量化档位覆盖数 ============ */
+  (function(){
+    var models = ['FLUX 3 Klein','Qwen-Image 2.1','Fibo 2.0','Krea 2','MOSS-Image','Ming-Image 0.2'];
+    mk('ch-quant', {
+      grid:{left:14, right:20, top:40, bottom:30, containLabel:true},
+      legend:{ top:2, textStyle:{fontSize:11} },
+      tooltip:Object.assign({}, tip, { valueFormatter:function(v){ return v + ' 种'; } }),
+      xAxis:{ type:'category', data:models, axisLabel:{fontSize:11, interval:0, width:74, overflow:'break'} },
+      yAxis:{ type:'value', name:'可用量化格式数', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { name:'官方量化档', type:'bar', stack:'q', barMaxWidth:42, data:[4, 2, 2, 5, 2], itemStyle:{color:C.green},
+          label:{show:true, position:'inside', fontSize:11, color:'#fff', fontWeight:700} },
+        { name:'社区 GGUF / 第三方', type:'bar', stack:'q', barMaxWidth:42, data:[0, 4, 0, 2, 2], itemStyle:{color:'#9ad3ba'},
+          label:{show:true, position:'inside', fontSize:11, color:'#1a1f2c', fontWeight:700},
+          labelLayout:{hideOverlap:false} }
+      ]
+    });
+  })();
+
+  /* ============ 图 4-5 生态成熟度雷达 ============ */
+  (function(){
+    var dims = ['ComfyUI 模板数','量化档位','推理框架数','LoRA 生态','文档/教程','上线速度'];
+    var data = [
+      { name:'FLUX 3 Klein', v:[8, 9, 10, 8, 9, 10], c:C.klein },
+      { name:'Qwen-Image 2.1', v:[10, 9, 5, 7, 10, 8], c:C.qwen },
+      { name:'Fibo 2.0', v:[5, 5, 4, 4, 6, 4], c:C.fibo },
+      { name:'Krea 2', v:[7, 10, 6, 10, 8, 7], c:C.krea },
+      { name:'MOSS-Image', v:[6, 7, 4, 6, 7, 5], c:C.moss }
+    ];
+    mk('ch-eco', {
+      tooltip:{ confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12} },
+      legend:{ top:2, textStyle:{fontSize:11}, itemWidth:12, itemHeight:8 },
+      radar:{ indicator:dims.map(function(d){ return {name:d, max:10}; }), radius:'60%', center:['50%','58%'],
+        axisName:{fontSize:11, color:'#5a6274'}, splitArea:{areaStyle:{color:['#fbfcfe','#f4f7fc']}} },
+      series:[{ type:'radar', symbolSize:4,
+        data:data.map(function(d){ return { name:d.name, value:d.v,
+          lineStyle:{width:2, color:d.c}, itemStyle:{color:d.c}, areaStyle:{opacity:.10, color:d.c} }; }) }]
+    });
+  })();
+
+  /* ============ 图 6-1 参数量构成 ============ */
+  (function(){
+    var names = ['FLUX 3 Klein','Qwen-Image 2.1','Fibo 2.0','Krea 2','MOSS-Image','Ming-Image 0.2'];
+    mk('ch-params', {
+      grid:{left:110, right:60, top:40, bottom:26},
+      legend:{ top:2, textStyle:{fontSize:11} },
+      tooltip:Object.assign({}, tip, { valueFormatter:function(v){ return v + ' B'; } }),
+      xAxis:{ type:'value', name:'十亿参数（B）', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', data:names, inverse:true, axisLabel:{fontSize:11.5}, axisTick:{show:false} },
+      series:[
+        { name:'生成主干（DiT）', type:'bar', stack:'p', barMaxWidth:26, data:[5.6, 7, 8, 12, 5, 6.16],
+          itemStyle:{color:C.blue}, label:{show:true, position:'inside', fontSize:10.5, color:'#fff', fontWeight:700} },
+        { name:'文本编码器', type:'bar', stack:'p', barMaxWidth:26, data:[4, 8, 4, 4, 9, 11.7],
+          itemStyle:{color:'#9fb4ff'}, label:{show:true, position:'inside', fontSize:10.5, color:'#1a1f2c', fontWeight:700,
+            formatter:function(p){ return '+' + p.value; } } },
+        { name:'合计', type:'bar', stack:'p', barMaxWidth:26, data:[0,0,0,0,0], itemStyle:{color:'transparent'}, silent:true,
+          label:{show:true, position:'right', fontSize:11, fontWeight:800, color:'#1a1f2c',
+            formatter:function(p){ return ['9.6B','15B','12B','16B','14B','17.9B'][p.dataIndex]; } } }
+      ]
+    });
+  })();
+
+  /* ============ 图 6-2 编辑能力雷达 ============ */
+  (function(){
+    var dims = ['指令编辑','局部/涂抹','多参考合成','文字渲染','风格迁移','身份保持','透明图 RGBA'];
+    var raw = {
+      'FLUX 3 Klein':   [9, 6, 9, 5, 9, 6, 0],
+      'Qwen-Image 2.1': [9, 10, 10, 5, 7, 10, 10],
+      'Fibo 2.0':       [9, 10, 8, 4, 9, 7, 0],
+      'Krea 2':         [1, 0, 4, 8, 10, 5, 0],
+      'MOSS-Image':     [0, 0, 0, 10, 0, 0, 0],
+      'Ming-Image 0.2': [5, 0, 1, 10, 5, 2, 10]
+    };
+    var cmap = { 'FLUX 3 Klein':C.klein, 'Qwen-Image 2.1':C.qwen, 'Fibo 2.0':C.fibo, 'Krea 2':C.krea, 'MOSS-Image':C.moss, 'Ming-Image 0.2':C.purple };
+    mk('ch-radar', {
+      tooltip:{ confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12} },
+      legend:{ top:2, textStyle:{fontSize:11}, itemWidth:12, itemHeight:8 },
+      radar:{ indicator:dims.map(function(d){ return {name:d, max:10}; }), radius:'60%', center:['50%','58%'],
+        axisName:{fontSize:11, color:'#5a6274'}, splitArea:{areaStyle:{color:['#fbfcfe','#f4f7fc']}} },
+      series:[{ type:'radar', symbolSize:4,
+        data:Object.keys(raw).map(function(k){ return { name:k, value:raw[k],
+          lineStyle:{width:2, color:cmap[k]}, itemStyle:{color:cmap[k]}, areaStyle:{opacity:.12, color:cmap[k]} }; }) }]
+    });
+  })();
+
+  /* ============ 图 6-3 能力热力图 ============ */
+  (function(){
+    var models = ['FLUX 3 Klein','Qwen-Image 2.1','Fibo 2.0','Krea 2','MOSS-Image','Ming-Image 0.2'];
+    var caps = ['文生图','指令编辑','局部涂抹','多参考','文字渲染','文字编辑','透明 RGBA','扩图','风格迁移','身份保持','布局控制','参数化迭代','负向提示','开源权重','ComfyUI 原生'];
+    var M = [
+      [10, 10,  6, 10,  6, 10,  0,  0, 10,  6, 10,  7,  6, 10, 10],  /* Klein */
+      [10, 10, 10, 10,  5,  6, 10,  0,  7, 10,  6,  6, 10, 10, 10],  /* Qwen  */
+      [10, 10, 10,  9,  4, 10,  0, 10, 10,  7, 10, 10,  5, 10,  8],  /* Fibo  */
+      [10,  0,  0,  4,  8,  4,  0,  3, 10,  5,  2,  2,  1, 10, 10],  /* Krea  */
+      [10,  0,  0,  0, 10, 10,  0,  0,  0,  0, 10, 10, 10, 10,  7],  /* MOSS  */
+      [10,  5,  0,  2, 10,  8, 10,  0,  4,  3,  9,  8,  3, 10,  9]   /* Ming  */
+    ];
+    var data = [];
+    for(var i=0;i<M.length;i++) for(var j=0;j<M[i].length;j++) data.push([j, i, M[i][j]]);
+    mk('ch-heat', {
+      grid:{left:120, right:24, top:64, bottom:96},
+      tooltip:{ confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ return models[p.value[1]] + '<br/>' + caps[p.value[0]] + '：<b>' + p.value[2] + ' / 10</b>'; }},
+      xAxis:{ type:'category', data:caps, splitArea:{show:true}, axisLabel:{fontSize:10.5, interval:0, rotate:42, width:70, overflow:'break'}, axisTick:{show:false} },
+      yAxis:{ type:'category', data:models, splitArea:{show:true}, axisLabel:{fontSize:11}, axisTick:{show:false} },
+      visualMap:{ min:0, max:10, calculable:true, orient:'horizontal', left:'center', bottom:6, itemHeight:90, itemWidth:14,
+        text:['强','弱'], textStyle:{fontSize:10.5},
+        inRange:{ color:['#f6d9d9','#fff5e0','#e3f2e6','#2f8f66','#17604f'] } },
+      series:[{ type:'heatmap', data:data, label:{show:true, fontSize:10, color:'#25304a', fontWeight:700},
+        itemStyle:{borderColor:'#fff', borderWidth:2},
+        emphasis:{itemStyle:{shadowBlur:8, shadowColor:'rgba(0,0,0,.3)'}} }]
+    });
+  })();
+
+  /* ============ 图 6-4 性价比气泡图 ============ */
+  (function(){
+    var d = [
+      ['FLUX 3 Klein',9.0,1043,5184,'klein'],['Fibo 2.0',32.0,1039,5113,'fibo'],
+      ['Krea 2 Large',60.0,1034,14513,'krea'],['Qwen-Image-2.1-Turbo',16.0,1029,4625,'qwen'],
+      ['Qwen-Image-2.1-Pro',35.3,1056,4970,'qwen'],['FLUX 3 Image',48.0,1117,6115,'other'],
+      ['Nano Banana 2.1',33.6,1176,6210,'other'],['Muse Image',10.0,1127,8479,'other'],
+      ['MAI-Image-2.6-Flash',19.5,1119,5482,'other'],['GPT Image 2.5 Sunburst',210.7,1222,13014,'other'],
+      ['Seedream 5.0 Pro',90.0,1100,11633,'other'],['Ideogram 4.0',100.0,1026,10688,'other']
+    ];
+    var cmap = { klein:C.klein, fibo:C.fibo, krea:C.krea, qwen:C.qwen, other:C.gray };
+    mk('ch-bubble', {
+      grid:{left:56, right:38, top:22, bottom:52},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = d[p.dataIndex]; return '<b>' + r[0] + '</b><br/>价格 $' + r[1] + ' /1K<br/>Elo ' + r[2] + '<br/>样本 ' + r[3].toLocaleString(); }},
+      xAxis:{ type:'value', name:'API 价格（$ / 1K 图）', nameLocation:'middle', nameGap:30, nameTextStyle:{fontSize:11, color:'#5a6274'},
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5, formatter:function(v){ return '$' + v; }} },
+      yAxis:{ type:'value', min:1000, max:1260, name:'AA 文生图 Elo', nameTextStyle:{fontSize:11, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[{ type:'scatter', encode:{x:1, y:2},
+        symbolSize:function(v){ return Math.max(12, Math.sqrt(v[3]) / 7); },
+        data:d.map(function(r){ return { value:r, itemStyle:{ color:cmap[r[4]], opacity:r[4]==='other'?.5:.92, borderColor:'#fff', borderWidth:1.5 } }; }),
+        labelLayout:{ moveOverlap:'shiftY', hideOverlap:false },
+        label:{ show:true, position:'top', fontSize:10.5, color:'#3a4157', fontWeight:600,
+          formatter:function(p){ var c = p.data.value[4]; return (c==='klein'||c==='fibo'||c==='krea'||c==='qwen') ? p.data.value[0] : ''; } } }]
+    });
+  })();
+
+  /* ============ 图 6-5 许可证自由度 ============ */
+  (function(){
+    var rows = [
+      { n:'Ming-Image 0.2', v:10, t:'MIT：可商用、可改、无营收门槛' },
+      { n:'MOSS-Image', v:10, t:'Apache 2.0：可商用、无营收门槛、无签约' },
+      { n:'FLUX 3 Klein', v:7.5, t:'Kommunity：年营收 <$5M 免费商用' },
+      { n:'Krea 2', v:5.0, t:'Community：年营收 <$1M，商用需联系购买' },
+      { n:'Fibo 2.0', v:2.5, t:'CC BY-NC：非商用，商用须签约 + 授权费' },
+      { n:'Qwen-Image 2.1', v:2.0, t:'Research License：仅研究/评估，不可商用' }
+    ];
+    var cmap = { 'Ming-Image 0.2':C.purple, 'MOSS-Image':C.moss, 'FLUX 3 Klein':C.klein, 'Krea 2':C.krea, 'Fibo 2.0':C.fibo, 'Qwen-Image 2.1':C.qwen };
+    mk('ch-license', {
+      grid:{left:130, right:60, top:16, bottom:30},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = rows[p.dataIndex]; return r.n + '<br/>自由度 ' + r.v + ' / 10<br/>' + r.t; }},
+      xAxis:{ type:'value', max:10, name:'商用自由度（0–10）', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', data:rows.map(function(r){ return r.n; }), inverse:true, axisLabel:{fontSize:11.5}, axisTick:{show:false} },
+      series:[{ type:'bar', barWidth:24, data:rows.map(function(r){ return { value:r.v, itemStyle:{ color:cmap[r.n], borderRadius:[0,5,5,0] } }; }),
+        label:{ show:true, position:'right', fontSize:11.5, fontWeight:700, formatter:function(p){ return p.value + ' / 10'; } } }]
+    });
+  })();
+
+  /* ============ 图 6-6 分辨率 × 显存散点 ============ */
+  (function(){
+    var d = [
+      ['FLUX 3 Klein',8,16,'klein','原生 4K / 16MP'],
+      ['Qwen-Image 2.1',7,4,'qwen','原生 2K（≈4MP）'],
+      ['Fibo 2.0',14,4,'fibo','1MP / 4MP 两档'],
+      ['Krea 2',12,2,'krea','RAW 1K，Turbo 1K–2K'],
+      ['MOSS-Image',8,4,'moss','训练 1–2MP，外推 4MP'],
+      ['Ming-Image 0.2',16,4,'ming','2048²=4MP；官方 80GiB，社区 int8≈16GB']
+    ];
+    var cmap = { klein:C.klein, qwen:C.qwen, fibo:C.fibo, krea:C.krea, moss:C.moss, ming:C.purple };
+    mk('ch-scatter2', {
+      grid:{left:56, right:40, top:22, bottom:52},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ var r = d[p.dataIndex]; return '<b>' + r[0] + '</b><br/>最低显存 ' + r[1] + ' GB<br/>最高分辨率 ' + r[2] + ' MP<br/>' + r[4]; }},
+      xAxis:{ type:'value', min:4, max:18, name:'最低显存门槛（GB，越小越好）', nameLocation:'middle', nameGap:30, nameTextStyle:{fontSize:11, color:'#5a6274'},
+        splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5, formatter:function(v){ return v + 'G'; }} },
+      yAxis:{ type:'value', min:0, max:18, name:'最高生成分辨率（MP）', nameTextStyle:{fontSize:11, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[{ type:'scatter', encode:{x:1, y:2}, symbolSize:26,
+        data:d.map(function(r){ return { value:r, itemStyle:{ color:cmap[r[3]], opacity:.9, borderColor:'#fff', borderWidth:2 } }; }),
+        label:{ show:true, position:'right', fontSize:11, color:'#3a4157', fontWeight:600, formatter:function(p){ return p.data.value[0]; } },
+        markArea:{ silent:true, itemStyle:{ color:'rgba(10,143,92,.06)' },
+          data:[[{ xAxis:4, yAxis:10 },{ xAxis:10, yAxis:18 }]] },
+        markLine:{ silent:true, symbol:'none', lineStyle:{color:C.green, type:'dashed', width:1.4},
+          label:{ formatter:'理想区：低显存 + 高分辨率', fontSize:10, color:C.green, position:'insideStartTop' }, data:[{yAxis:10}] } }]
+    });
+  })();
+
+  /* ============ 图 6-7 综合评分仪表盘 ×3 ============ */
+  (function(){
+    function gauge(id, title, rows){
+      mk(id, {
+        tooltip:{ confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12} },
+        series:[{
+          type:'gauge', startAngle:210, endAngle:-30, min:0, max:100, radius:'92%', center:['50%','62%'],
+          progress:{show:false}, axisLine:{lineStyle:{width:12, color:[[1,'#eef1f6']]}},
+          axisTick:{show:false}, splitLine:{length:10, lineStyle:{color:'#c9d2e3', width:1.5}}, axisLabel:{show:false},
+          pointer:{width:4, length:'58%', itemStyle:{color:'#3a4157'}},
+          title:{show:false},
+          detail:{ show:false },
+          data:rows.map(function(r,i){
+            return { value:r.v, name:r.n,
+              title:{ show:false },
+              detail:{ show:true, valueAnimation:true, offsetCenter:[0, (12 + i*16) + '%'],
+                fontSize:12, fontWeight:800, color:r.c,
+                formatter:function(){ return r.n + ' · ' + r.v; } },
+              itemStyle:{color:r.c} };
+          })
+        }]
+      });
+    }
+    gauge('ch-gauge1','编辑综合', [
+      { n:'Fibo 2.0', v:100, c:C.fibo }, { n:'Qwen 2.1', v:86, c:C.qwen }, { n:'Klein', v:60, c:C.klein }
+    ]);
+    gauge('ch-gauge2','文生图综合', [
+      { n:'Klein', v:100, c:C.klein }, { n:'Qwen 2.1', v:92, c:C.qwen }, { n:'Fibo 2.0', v:70, c:C.fibo }, { n:'Krea 2', v:0, c:C.krea }
+    ]);
+    gauge('ch-gauge3','本地可落地性', [
+      { n:'Klein', v:95, c:C.klein }, { n:'Qwen 2.1', v:88, c:C.qwen }, { n:'MOSS', v:62, c:C.moss }, { n:'Krea 2', v:48, c:C.krea }, { n:'Ming', v:35, c:C.purple }, { n:'Fibo', v:22, c:C.fibo }
+    ]);
+  })();
+
+  /* ============ 图 10-1 社区热度总榜（综合指数） ============ */
+  (function(){
+    var rows = [
+      { n:'Krea 2', v:88, c:C.krea },
+      { n:'Qwen-Image 2.1', v:86, c:C.qwen },
+      { n:'FLUX 3 Klein', v:78, c:C.klein },
+      { n:'Ming-Image 0.2', v:64, c:C.purple },
+      { n:'MOSS-Image', v:58, c:C.moss },
+      { n:'Fibo 2.0', v:47, c:C.fibo }
+    ];
+    mk('ch-heat-rank', {
+      grid:{left:128, right:56, top:16, bottom:32},
+      tooltip:{ trigger:'item', confine:true, backgroundColor:'rgba(26,31,44,.92)', borderWidth:0, textStyle:{color:'#fff', fontSize:12},
+        formatter:function(p){ return '<b>' + p.name + '</b><br/>综合热度 ' + p.value + ' / 100'; }},
+      xAxis:{ type:'value', min:0, max:100, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      yAxis:{ type:'category', data:rows.map(function(r){ return r.n; }), inverse:true, axisLabel:{fontSize:11.5}, axisTick:{show:false} },
+      series:[{ type:'bar', barWidth:22,
+        data:rows.map(function(r){ return { value:r.v, itemStyle:{ color:r.c, borderRadius:[0,5,5,0] } }; }),
+        label:{ show:true, position:'right', fontSize:11.5, fontWeight:700, color:'#3a4157', formatter:'{c}' } }]
+    });
+  })();
+
+  /* ============ 图 10-2 热度构成（加权贡献，堆叠合计 = 综合热度） ============ */
+  (function(){
+    var models = ['Krea 2','Qwen 2.1','Klein','Ming 0.2','MOSS','Fibo 2.0'];
+    var totals = [87.5, 86.2, 78.2, 63.8, 58.1, 47.2];
+    mk('ch-heat-comp', {
+      grid:{left:14, right:16, top:46, bottom:28, containLabel:true},
+      legend:{ top:2, textStyle:{fontSize:10.5}, itemWidth:12, itemHeight:8 },
+      tooltip:Object.assign({}, tip, { valueFormatter:function(v){ return v.toFixed(1) + ' 分'; } }),
+      xAxis:{ type:'category', data:models, axisLabel:{fontSize:11, interval:0, width:70, overflow:'break'} },
+      yAxis:{ type:'value', max:100, name:'加权得分', nameTextStyle:{fontSize:10.5, color:'#5a6274'}, splitLine:{lineStyle:{color:'#eef0f5'}}, axisLabel:{fontSize:10.5} },
+      series:[
+        { name:'HF 下载 30%', type:'bar', stack:'h', barMaxWidth:38, data:[24.0, 27.6, 25.5, 24.0, 18.6, 16.5], itemStyle:{color:C.blue} },
+        { name:'Civitai 微调 25%', type:'bar', stack:'h', barMaxWidth:38, data:[24.5, 19.5, 10.5, 7.5, 15.0, 7.0], itemStyle:{color:C.purple} },
+        { name:'社区讨论 25%', type:'bar', stack:'h', barMaxWidth:38, data:[22.0, 21.5, 23.0, 21.25, 12.5, 11.25], itemStyle:{color:C.orange} },
+        { name:'框架量化 20%', type:'bar', stack:'h', barMaxWidth:38, data:[17.0, 17.6, 19.2, 11.0, 12.0, 12.4], itemStyle:{color:C.green},
+          label:{ show:true, position:'top', fontSize:11.5, fontWeight:700, color:'#3a4157',
+            formatter:function(p){ return totals[p.dataIndex]; } } }
+      ]
+    });
+  })();
+
+  window.addEventListener('resize', function(){ for(var i=0;i<charts.length;i++){ charts[i].resize(); } });
+  window.__chartsReady = charts.length;
+})();
+</script>
+</body>
+</html>

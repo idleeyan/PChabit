@@ -1,0 +1,60 @@
+<h2><span class="no">11</span> 数据来源与查证等级</h2>
+<div class="card src">
+<h4 style="font-size:14px;margin-bottom:8px">查证等级体系</h4>
+<div class="legend">
+<span><span class="tag t-info">第三方盲测</span>AA/LMArena 等公开榜单，可横向比较</span>
+<span><span class="tag t-warn">厂商自评</span>官方内部横评，口径自定</span>
+<span><span class="tag t-bad">自建自评 / 论文自评</span>未被第三方复现</span>
+<span><span class="tag t-gray">媒体转引</span>二手来源，未直开原页核对</span>
+</div>
+<h4 style="font-size:14px;margin:16px 0 8px">分模型来源</h4>
+<p><b>FLUX 3 Image Klein：</b><span class="kbd hot">bfl.ai 官方博客（已抓取原文）</span><span class="kbd hot">imageklein.com 规格与价格页</span><span class="kbd hot">blog.comfy.org 官方加速实测</span><span class="kbd">AA 双榜（1043 / 1072）</span><span class="kbd">dev.to 28 组实测</span></p>
+<p><b>Qwen-Image 2.1：</b><span class="kbd">qwen.ai 官方博客</span><span class="kbd hot">docs.comfy.org 中文教程（已渲染抓取）</span><span class="kbd hot">AA 双榜（1042 / 1081）</span><span class="kbd">madebyagents Image Arena</span><span class="kbd">remio AA 转录</span></p>
+<p><b>Fibo 2.0：</b><span class="kbd hot">bria.ai/fibo 官方页（8B / 100M+ 图 / JSON-Native）</span><span class="kbd hot">AA 双榜（1039 / 1088）</span><span class="kbd">HF 模型卡（已查证）</span><span class="kbd">ComfyUI 官方教程</span><span class="kbd">ComfyUI-Wiki</span></p>
+<p><b>Krea 2：</b><span class="kbd">krea.ai 官方仓库</span><span class="kbd hot">AA 文生图榜（Large 1034 / Medium 1012 / Medium Turbo 1020）</span><span class="kbd">ImageBench V1</span><span class="kbd">arena.ai 文字渲染子榜</span><span class="kbd">Design Arena</span></p>
+<p><b>MOSS-Image：</b><span class="kbd hot">arXiv 2610.23374 摘要与正文（已抓取）</span><span class="kbd hot">AA 双榜检索确认无收录</span><span class="kbd">openmoss.ai</span><span class="kbd">docs.comfy.org</span><span class="kbd">freakyjolly 显存估算</span></p>
+<p><b>榜单数据：</b><span class="kbd hot">Artificial Analysis · AA-Image-T2I v2.1（106 条）</span><span class="kbd hot">AA-Image-Editing v2.1（76 条）</span><span class="kbd">抓取时间 2026-10-25（Asia/Shanghai）</span></p>
+<p style="margin-top:10px">数据截至 <b>2026-10-25</b>。厂商自评与自建基准存在口径差异，选型前建议结合实测；AA/LMArena 等第三方榜单随对打样本累积持续漂移，±5 Elo 内波动属正常范围，<b>请以置信区间是否重叠为判断依据</b>。</p>
+</div>
+
+<h3>附录　AA 双榜腰部与尾部关键条目（完整榜单见 AA 官网）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:180px">模型</th><th style="width:110px">T2I Elo</th><th style="width:110px">编辑 Elo</th><th style="width:100px">发布</th><th style="width:110px">API 价格</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>FLUX 3 Image（大杯）</td><td>1117 ±12</td><td>1122 ±14</td><td>Oct 2026</td><td>$48.0 /1k</td><td>Klein 的闭源同门；价格是 Klein 的 5.3 倍，编辑仅高 50 分</td></tr>
+<tr><td>FLUX.2 [dev]（锚点）</td><td>1000（固定锚点）</td><td>1000（固定锚点）</td><td>Nov 2025</td><td>$12.0 /1k</td><td>两榜的 Elo 标尺参考点</td></tr>
+<tr><td>FLUX.2 [klein] 9B</td><td>—</td><td>1015 ±13</td><td>Jan 2026</td><td>$17.0 /1k</td><td>上代同门；Klein 称较其 +70 Elo（编辑）</td></tr>
+<tr><td>FLUX.2 [klein] 4B</td><td>837 ±12</td><td>938 ±17</td><td>Jan 2026</td><td>$14.0 /1k</td><td>上代小杯</td></tr>
+<tr><td>Qwen-Image 3.0 / 3.0-Pro</td><td>1070 / 1095</td><td>1068 / 1091</td><td>Jul 2026</td><td>$30.0 / $40.0</td><td>Qwen 三代：开源版与 Pro 版；即便三代 Pro 也未超过 Klein 的文生图分</td></tr>
+<tr><td>Qwen Image 2.0 / 2.0 Pro</td><td>990 / 1030</td><td>966 / 1058</td><td>Mar–Apr 2026</td><td>$35.0 / $75.0</td><td>2.1 的两代前身</td></tr>
+<tr><td>Qwen Image Edit Plus 2511 / Max 2601</td><td>—</td><td>991 / 982</td><td>Nov 2025 / Jan 2026</td><td>$60.0 / $75.0</td><td>Qwen 早期专攻编辑的支线</td></tr>
+<tr><td>FIBO 一代 / FIBO Edit / FIBO Lite</td><td>849 / — / 813</td><td>— / 915 / —</td><td>Oct–Nov 2025</td><td>$40 / $40 / $20</td><td>Fibo 2.0 的前代：编辑 915 → 1088，两代提升 <b>+173 Elo</b></td></tr>
+<tr><td>Krea 2 Large / Medium / Medium Turbo</td><td>1034 / 1012 / 1020</td><td>无收录</td><td>May–Jun 2026</td><td>$60 / $30 / $15</td><td>编辑榜缺席 = 官方不带编辑能力</td></tr>
+<tr><td>Krea 3 Ultra / Fast</td><td>未上榜</td><td>1151 / 1126</td><td>Oct 2026</td><td>$270 / $70</td><td>三代补齐编辑，价格跃升</td></tr>
+<tr><td>Ideogram 4.0 (Quality) / 4.5 (High)</td><td>1026 / 1015</td><td>— / 1070</td><td>Jun / Sep 2026</td><td>$100 / $220</td><td>开放权重文字类竞品</td></tr>
+<tr><td>HunyuanImage 3.0 Instruct / 3.0 / 3.5 Preview</td><td>989 / — / —</td><td>1063 / 1029 / 1093</td><td>Sep 2025–Sep 2026</td><td>无 / $32 / $24</td><td>腾讯系；3.5 为预览版</td></tr>
+<tr><td>Seedream 5.0 Pro / Lite、4.5</td><td>1100 / 1017 / 1026</td><td>1131 / 1062 / 1043</td><td>Dec 2025–Jul 2026</td><td>$90 / $35 / $40</td><td>字节系闭源</td></tr>
+<tr><td>Muse Image（Meta）</td><td>1127</td><td>1129</td><td>Jul 2026</td><td><b>$10.0 /1k</b></td><td>双榜都在高位且只卖 $10——闭源里的价格杀手，值得关注</td></tr>
+<tr><td>Nano Banana 2.1 / 2 / Pro / 2 Lite</td><td>1176 / 1140 / 1118 / 1107</td><td>1151 / 1123 / 1108 / 1054</td><td>Nov 2025–Oct 2026</td><td>$33.6–$134</td><td>Google 系</td></tr>
+<tr><td>GPT Image 2.5 Sunburst / Flare / 2 (high)</td><td>1222 / 1207 / 1186</td><td>1199 / 1182 / 1136</td><td>Apr–Sep 2026</td><td>≈$211</td><td>双榜天花板，单价也最高</td></tr>
+<tr><td>MAI-Image-2.6 / -Flash / 2.5 系列</td><td>1166 / 1119 / 1118</td><td>1151 / 1144 / 1127</td><td>Jun–Sep 2026</td><td>$19.5–$108.5</td><td>微软系</td></tr>
+<tr><td>Grok Imagine Image 2.0 / quality</td><td>1166 / 1049</td><td>1117 / 1095</td><td>May–Aug 2026</td><td>$50 / $60</td><td>xAI 系</td></tr>
+<tr><td>Wan 2.6 / 2.7 系列、Step Image Edit 2</td><td>1014–1027</td><td>1009–1050</td><td>Dec 2025–Apr 2026</td><td>$26 / $30 / $3</td><td>阿里的视频系衍生与阶跃</td></tr>
+<tr><td>HiDream-O1-Image / -Dev</td><td>1017 / 810</td><td>954 / 880</td><td>May 2026</td><td>$10 / $5</td><td>开放权重低价档</td></tr>
+<tr><td>Z-Image Base / GLM-Image / LongCat</td><td>891 / 885 / 856</td><td>— / 824 / 897</td><td>Dec 2025–Jan 2026</td><td>$10 / $50 / $130</td><td>开放权重腰尾</td></tr>
+<tr><td>Bagel / OmniGen V2 / Step1X-Edit</td><td>594 / 717 / —</td><td>792 / 785 / 601</td><td>Apr–Jun 2025</td><td>$100–$150</td><td>统一理解生成系的早期代表</td></tr>
+</tbody></table></div>
+<p class="note"><b>未在本附录列出的名次（约 60 条）：</b>属长尾模型（Recraft / Luma / Leonardo / Phoenix / Vidu / Kling / Reve / Pruna / P-Image / Ming-Image / Cosmos 等），与本次五款对比的决策相关性低，如需完整 106 + 76 条数据可直接访问 <span class="src"><a href="https://artificialanalysis.ai/image/leaderboard/text-to-image">AA-Image-T2I 榜单</a> · <a href="https://artificialanalysis.ai/image/leaderboard/editing">AA-Image-Editing 榜单</a></span>。</p>
+
+<div class="card" style="margin-top:16px">
+<h4 style="font-size:14px;margin-bottom:8px">数据完整性声明</h4>
+<p style="font-size:12.5px;color:var(--sub)">
+① 本页 AA 榜单数据于 <b>2026-10-25</b> 通过浏览器渲染抓取，含名次、Elo、95% 置信区间、样本量、发布时间与官方 API 价格六列原始字段，未做二次换算。<br>
+② <b>FLUX 3 Image Klein / Qwen-Image 2.1 / Fibo 2.0 / Krea 2</b> 的榜单数值均已逐位核对；<b>MOSS-Image</b> 在两个 AA 榜单中确认无收录（经榜单全文检索），其分数全部来自 arXiv 2610.23374 论文自评。<br>
+③ GPU 秒数来自 BFL 官方博客与 NVIDIA 实测，口径为「1024×1024、每配置取最快框架、不含排队」；API 延迟口径为「端到端含排队与提示上采样」，两者不可直接相减。<br>
+④ 显存门槛除 Klein 的 8GB 为官方口径外，其余均为第三方估算或社区经验值，已在文中逐条标注。<br>
+⑤ 本页不构成任何投资或商用建议；许可证条款（FLUX Kommunity / Qwen Research / CC BY-NC / Krea Community / Apache 2.0）在商用前请务必阅读各自 LICENSE 原文。
+</p>
+</div>
+<div class="foot">本页为 v5：v3 全部内容（官方规格 / AA 双榜 / 硬件实测 / 22 个可视化组件）+ 第 8 章 Ming-Image 0.2 增补（2026-11-25）+ 第 9 章本地资产扫描（2026-12-12）+ 第 10 章社区与生态热度（2026-12-12 平台量级观察） · 榜单数据截至 2026-10-25</div>
+</div>

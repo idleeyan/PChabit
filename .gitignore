@@ -235,3 +235,8 @@ rust/pchabit-shell/dist/pages/*
 !rust/pchabit-shell/dist/pages/tokens.css
 !rust/pchabit-shell/dist/pages/theme-boot.js
 !rust/pchabit-shell/dist/pages/netprocs.html
+!rust/pchabit-shell/dist/pages/dock.html
+!rust/pchabit-shell/dist/pages/projects.html
+!rust/pchabit-shell/dist/pages/models.html
+!rust/pchabit-shell/dist/pages/models-full.html
+!rust/pchabit-shell/dist/pages/appicon.js

@@ -1,5 +1,418 @@
 # 更新日志
 
+## 4.12.92
+
+### 游戏门户刷新（20 项 → 24 项）
+
+扫描 `E:\游戏相关` 12-16 之后的真实工程改动，`integrations/game-portal/projects.json` 新增四张卡片：
+
+- **宗门志（Acension）**：Unity BepInEx + HarmonyLib 三插件工程，CustomTraits v1.10.8（天选之子 / 全能奇才）、CustomSword v1.5.0（诛仙斩天剑 + 三条「天命宗门」经营特质，10 类资源收入 +500%；12-25 改用现役破境丹 21210/21240/21265 并修正特质 ShowType）、TraitExporter v1.5.0；12-24 工程迁入工作区、编译引用同步为现役 8-14 版游戏 dll，备份收拢为单快照。
+- **口袋修仙**：官方 ModSDK 三 Mod——修仙辑要 v1.9.2（新增太初无极袋 1090100，数值收敛至官方参考上限并补齐 runtime 图标）、物品添加器 v1.1.0、灵材加倍 v1.0.1。
+- **50万亿粒沙**：MOD v3，Mono.Cecil 对 `Unearthed.Runtime.dll` 定向 IL 注入（工具容量 ×10 / 采集 ×3 / 索道料斗 ×20 / 全部机械速率 ×5），配套 .NET 10 补丁工具 `CapacityDoubler.exe`。
+- **刀塔传奇**：客户端版本数据抓取解析与「英雄能力强度统计」单页网页（12-21 刷新数据）。
+
+跑 `sync-data.cjs` 把唯一数据源同步到 `projects.js`、独立门户 HTML 内联兜底、壳 `dist/pages/portal.html` 首屏兜底（三处均回读 `JSON.parse` 校验）；版本号四处联动到 4.12.92，编译期内嵌数据随壳重编生效。
+
+## 4.12.91
+
+### 壳工程结构重构（第一、二批）：main.rs 首次拆模块
+
+纯搬移重构，不改任何运行行为：
+
+- 新增 `rust/pchabit-shell/src/config.rs`：`settings.json` 读写（`setting_bool` /
+  `setting_i64` / `setting_str` / `update_setting_file` 等）、日志滚动、`dist_dir`、
+  `VERSION`、系统通知与全局 `AppHandle`。
+- 新增 `instance.rs`：单实例端口锁与第二实例指令转发。
+- 新增 `note.rs`：桌面便签的读取、位置回写、开窗/收起、失焦自动隐藏。
+- 新增 `tray.rs`：主窗口构建、注入脚本、托盘菜单与托盘开窗动作。
+- 新增 `netprocs.rs`：网速浮窗（进程排行）与 `net_procs` / `netprocs_hide` 命令。
+- 新增 `portal.rs`：外链打开、游戏门户、关联项目启动（`ShellExecuteW` 声明随迁）。
+- 新增 `proxy.rs`：超级启动板 CLI 与代理启停命令。
+- `main.rs` 由 2855 行降到约 2150 行，改为 `pub(crate) use` 重导出，
+  其他模块的 `crate::log_line` / `crate::make_window` / `crate::open_netprocs` 等调用路径保持不变。
+- 版本号四处联动到 4.12.91（`pchabit-collect/Cargo.toml` 此前停在 4.12.89，一并对齐）。
+- 校验方式：本机缺 MSVC 链接器，改用 `x86_64-pc-windows-gnu` target +
+  `D:\Tool\llvm-mingw` 的 binutils + `rust-lld` 自包含链接做 `cargo check`，
+  结果 0 错误。
+
+**尚未拆分（下一批）**：`payloads`（各页 JSON 组装，约 900 行）、
+`apps.rs` / `notes_cmd.rs` / `categories.rs` / `export.rs` / `settings_cmd.rs`（命令域，
+约 900 行）、`pchabit-datad/src/lib.rs`（4065 行）。
+
+## 4.12.90
+
+### 便签列表改为就地预览/编辑，去掉突兀的编辑小框
+
+- 点击卡片正文在原位置进入编辑：预览与输入框使用相同字体、行距、宽度与起始位置，
+  纸张底色和卡片尺寸不跳变，仅以淡金内描边提示当前为编辑态；输入框随内容自动增高，
+  不再弹出带独立边框/等宽字体的小文本框。
+- 交互对齐移动端「先预览、再点一下编辑」：默认只读渲染 Markdown；点正文进入编辑
+  （点链接仍交给系统浏览器，划选文字复制时不抢焦点）；失焦或 `Ctrl+Enter` 保存，
+  `Esc` 取消；保存成功只局部刷新当前卡片，不再整列表重绘、丢失滚动位置。
+- 编辑态点「置顶 / 放到桌面」会先提交当前内容再执行；「删除」仍需二次确认（软删除）。
+
+## 4.12.89
+
+### 修复 WebDAV 便签双向同步丢修改、删除复活、归档不同步
+
+- 新增无依赖共享 crate `rust/pchabit-notes-core`：桌面与移动端共用同步协议 v2
+  （LWW 最后写入获胜、删除墓碑、归档字段、固定宽度时间戳字典序比较），含 11 个单元测试。
+- `pchabit-datad` 新增 `notes_all_records`（含软删除记录）、`notes_apply_upserts`、
+  `notes_sync_doc_json`、`notes_merge_remote_bytes`，同步落库统一走合并入口。
+- 重写 `pchabit-shell` 的 `backup::notes_sync`：
+  - 旧合并只插入「本地不存在的远端 id」，**已存在便签的远端修改被整段跳过**，现按更新时间双向回灌；
+  - 导出/回传全集加入 `tombstones` 软删除墓碑，一端删除后不再被另一端旧全集重新上传「复活」；
+  - 归档状态 `archived` 此前导入写死 0、UPDATE 也不落库，现随同步正确更新。
+- 新增安卓便签端工程 `mobile/pchabit-notes`（Tauri 2，复用同一 `notes-core`）：
+  局域网 WebDAV 读写 `pchabit_notes.json`，支持五色卡片、置顶、归档、删除与手动同步，独立版本号 1.0.0。
+
+## 4.12.88
+
+### 模型对比加入 Ideogram 4.6 Dev（第 7 款）
+
+- 摘要页 `rust/pchabit-shell/dist/pages/models.html`：
+  - 顶部口径、KPI 与「统一对比」标题由六款改七款，对比表新增 Ideogram 行
+    （9.3B flow-matching transformer；BF16/FP8/NF4 整包 38/21/14GB；12 步无 CFG；最高约 16MP、宽高比至 6:1；
+    本地 magic-prompt 基于 Qwen3-VL-8B 约 2.9GB；本机 0 文件）。
+  - 社区热度区新增发布首周观察条与明细表行（综合 64†），明确**不参与 2026-12-12 六款快照排名**；
+    删减建议新增「本机 8GB 显存不建议下载」结论，脚注补来源与榜单口径。
+- 完整报告 `integrations/models-report/`：
+  - `p1_head.html` 26 维总表新增 Ideogram 列（25 个维度行全部补齐 8 列），
+    并顺手补上 Ming Image 0.2 此前缺失的表头 `<th>`；头部新增 12-17 增补说明。
+  - 新增 `p5d_ideo.html` 第 **8B 章**：能力与权重、Rapidata 榜单口径、非商用许可、
+    2060S/32GB 本机适配、首周热度观察、资料来源；`build.ps1` 的 `$parts` 注册该分块。
+  - 重新构建 `生图模型对比_..._v5.html`（1,252,400 字节，22 个图表容器自检通过），
+    并同步覆盖壳内 `dist/pages/models-full.html`。
+- 关键事实口径（避免误导）：
+  - **1818 分是托管版 Ideogram 4.6 Precise Edit 在 Rapidata 多步编辑榜（2026-12-08）的成绩，
+    官方明确开放权重 Dev 不含托管侧增强系统、成绩不同**；Dev 暂无 Artificial Analysis 评分。
+  - 代码 Apache-2.0；权重为 Ideogram 4.6 Non-Commercial Agreement，年营收（含关联方/客户/雇主）
+    低于 100 万美元可商用，封装 API/托管需另签。
+  - 官方量化门槛为单张 24GB 显存（NF4 约 14GB），本机 RTX 2060S 8GB 不具备实用本地推理条件，建议走托管版。
+- 壳页面为 Tauri 编译期打包资源，本次随 4.12.88 重新构建并部署。
+
+## 4.12.87
+
+### 游戏门户数据刷新（20 项）+ 数据同步脚本固化
+
+- 扫描 `E:\游戏相关` 各工程 12-11 之后的真实改动并更新 `integrations/game-portal/projects.json`：
+  - 欧陆风云5：神话宪朝·海南 **v0.20.4**（2026-12-13）。
+  - 维多利亚3：神话宪朝 **v1.4.60**（1152/1152 校验 PASS），12-16 完成去兰芳化改名，
+    MOD 目录与 descriptor 统一为 `shenhua_xianchao`；同步修正文档路径
+    （`MOD-兰芳现代化/` → `MOD-神话宪朝/`，旧路径已全部失效），新增改名说明入口。
+  - 塔防山贼模拟器：游戏 **V1.3.1.0** 第五次迁移（英雄表动态列、DLC 激活配对更新），
+    修改器「寨务工坊」适配 **v1.18.0**，新增迁移记录入口。
+  - 骑马与砍杀2：新增自研「综合辅助」**v1.0.0**（ModUtilities，游戏 1.5.7）工程与发布包。
+  - 新增三个工程卡片：**Slimetopia**（克隆数值 ×10，UE4 pak + C# 补丁工具）、
+    **Path of Broken Builds**（LÖVE 源码解包与 SkillTree.exe 重打包工程）、
+    **DeCube Tweaks**（BepInEx/Harmony 插件 v1.0.5，作弊键 + 方块/符文倍率）。
+- 新增 `integrations/game-portal/sync-data.cjs`：以 `projects.json` 为唯一数据源，
+  一条命令同步 `projects.js`、独立门户 HTML 内联兜底、壳 `dist/pages/portal.html` 首屏数据，
+  并对注入结果回读 `JSON.parse` 校验；以后改数据不再需要手工改三处。
+- 壳的 `portal_data` 仍为编译期 `include_str!` 内嵌，本次数据变更随 4.12.87 重新构建发布。
+
+## 4.12.86
+
+### 模型对比加入社区热度
+
+- 应用内「模型对比」页新增 **二、社区热度**：六款模型的热度总榜（横向条）、四维分项表
+  （HF 下载 30% / Civitai 微调 25% / 社区讨论 25% / 框架量化 20%）、社区风向与口径说明。
+- 完整报告新增 **第 10 章 社区与生态热度**（原数据来源顺延为第 11 章）：
+  包含四维评分表、图 10-1 热度总榜、图 10-2 热度构成、本机社区产物证据与三条使用结论。
+- 热度结论：Krea 2（88）> Qwen-Image 2.1（86）> FLUX 3 Klein（78）> Ming-Image 0.2（64）>
+  MOSS-Image（58）> Fibo 2.0（47）。热度为平台量级观察与加权估算，非官方统计。
+- 摘要页「完整报告」入口文案由 10 章改为 11 章；完整报告 `models-full.html` 由
+  `integrations/models-report/构建源/build.ps1` 重新拼装（图表容器 20 → 22 个，新增 2 个）。
+
+## 4.12.85
+
+### 修 Dock 多出一个「?」空图标
+
+- 现象：4.12.84 加完快速便签入口后，Dock 上便签图标右边多出一个显示「?」的空槽。
+- 根因：`renderDock` 遇到 `{ divider: true }` 时只 append 分隔线，**没有 `return`**，
+  接着又按普通 item 生成一个空槽；空槽没有 icon、没有 name，`makePh('')` 就回退成「?」。
+  这是老代码里的潜在问题 —— 之前 AppDock 数据里没有分隔线，所以一直没暴露；
+  4.12.84 第一次插入分隔线才踩出来。
+- 修复：`divider` 分支补 `return`，分隔线只画线、不再生成槽位。
+- 验证：渲染 `[便签, 分隔线, AppDock, PictureButler]` → 3 个槽 / 1 条分隔线 / 无「?」。
+
+## 4.12.84
+
+### 桌面 Dock 新增「快速便签」入口
+
+- Dock 列表最前面多了一个黄色便签槽（矢量图标，与后面 AppDock 的应用之间用分隔线隔开），
+  点一下就直接新建一张桌面便签，不用再按 `Ctrl+Alt+N` 或翻托盘菜单。
+- 走的是新命令 `dock_new_note`，与托盘「新建便签」/ 全局热键**同一条链路**：
+  建空便签（黄）→ 按现有条数错开落点 → 标记为桌面便签 → 开悬浮窗并聚焦；建完 Dock 自动收起，
+  不挡在新便签前面。
+- 入口由壳注入 Dock 数据（`with_quick_note`），三处统一生效：`dock_data` 缓存命中、`dock_data`
+  强制刷新、配置变化时的 `push_data`。**不改 AppDock 的配置**，AppDock 侧无感知。
+- 设置里关掉便签（`StickyNotesEnabled = false`）时，这个入口整个不出现。
+- 前端：`kind = "note"` 的槽不参与「运行中」绿点轮询，也不会被当成 exe 去 `dock_launch`。
+- 验证：Chromium 里 mock IPC 后渲染 —— 3 个槽 / 1 条分隔线 / 便签槽图标为内联 SVG、
+  点击命中 `dock_new_note` 并回写提示、随后收起；真实应用启动日志出现
+  `[Dock] 已注入「快速便签」入口（现有 10 项应用，点它等同 Ctrl+Alt+N）`。
+- 注：4.12.83 为本功能首次构建（同日中间版本，未单独发布），4.12.84 补上了首次注入的日志行。
+
+## 4.12.82
+
+### 模型对比页补全：原 v5 报告 10 章完整并入
+
+- 4.12.80 只搬了原报告的 3 个章节（六款模型总表 / 本机 51 个文件 / 删减建议），
+  原 v5 报告（1.23 MB、20 张表、309 行、10 章）里另外 7 章没进页面：
+  核心参数 26 维总表、图片编辑能力矩阵 15 项、Benchmark 全量快照、硬件与速度实测、
+  逐模型档案、19 个可视化组件、差距与选型建议、Ming-Image 0.2 快照、数据来源。
+- 现在把 v5 原报告整页作为 `dist/pages/models-full.html` 随 exe 打包（内容一字未改），
+  模型对比页顶部新增「打开完整报告 · 10 章」按钮，点开是全屏覆盖层里的懒加载 iframe，
+  关闭即回到摘要表。数据零删减，原有的统一格式总表继续保留。
+- `.gitignore` 放行 `dist/pages/models-full.html`。
+- 验证：页面顶部按钮可见；点击后覆盖层内「核心参数总表（26 维）」「图片编辑能力矩阵（15 项）」
+  等章节全部加载；关闭后回到摘要表。
+
+## 4.12.81
+
+### 游戏门户 / 模型对比：工程文件正式并入仓库，原目录已清理
+
+- 新增 `integrations/game-portal/`（21 个文件 / 1.8 MB）：`projects.json`、`projects.js`、
+  `游戏项目门户.html`、`assets/` 封面、`修改器中心/`（`hub.py` + `index.html` + `trainers.js` + 启动 bat）。
+  源自 `E:\游戏相关\游戏门户`，该目录已删除。
+- 新增 `integrations/models-report/`（93 个文件 / 11.7 MB）：v5 交付 HTML、`构建源/`（p1–p6 + build.ps1）、
+  `历史版本/`、`截图/`、`模型对比报告-ledger-memory/`、`_ledger-log/`。源自 `E:\work\模型对比报告`，
+  该目录已删除（嵌套 `.git` 仅 1 个初始提交，随目录一并清理，未并入本仓库）。
+- `portal_data` 改为编译期内嵌 `integrations/game-portal/projects.json`（`include_str!`）：
+  门户数据随 exe 走，不再依赖 `E:\游戏相关\游戏门户` 是否存在；代价是改数据需重新构建。
+  门户页首屏内联 `DATA` 仅作兜底，运行时仍被内嵌 JSON 覆盖。
+- 封面图仍走 `dist/pages/portal-assets/`，随 exe 打包，迁移后不受影响；卡片上的「工程目录 / 文档」
+  指向各游戏工程目录（`E:\游戏相关\<项目>`），未变动。
+
+## 4.12.80
+
+### 新增「模型对比」页：六款模型 + 本地 51 个权重文件
+
+- 左侧导航新增「模型对比」（位于「关联项目」下方），应用内直接查看，不再依赖外部 HTML 报告。
+- 统一模型信息格式：名称 / 发布与许可 / 参数（主干+编码器）/ 精度与体积 / AA 评分 / 分辨率与步数 / 本地文件 / 适用方向。
+- 六款主体：FLUX 3 Klein、Qwen Image 2.1、Fibo 2.0、Krea 2、MOSS Image、Ming Image 0.2（Ming 为 11-25 初步快照，单独标注）。
+- 本机 51 个文件（239.64 GB）明细：类别 / 家族 / 精度 / 参数量 / 体积 / bit 参数 / 结构 / 备注，支持搜索与类别筛选。
+- 页脚给出配套关系与删减建议（首选删除 Fibo Edit Turbo bf16，回收 15.32 GB）。
+- 该页为纯静态数据，不查库；`page_data` 直接返回空载荷，不增加采集/查询负担。
+
+## 4.12.79
+
+### 游戏门户：数据刷新 + 改成运行时读盘
+
+- 门户数据与 PChabit 车机页不再把数据焊死在 exe 里：新增命令 `portal_data`，运行时读
+  `E:\游戏相关\游戏门户\projects.json`（非空数组才认），读不到才回落到页面内置那份。
+  **以后更新门户只改这个 JSON，不用再重编 PChabit。**
+- 数据刷新（按各工程目录真实改动时间）：新增 **文明6** 条目（此前门户里没有这个活跃项目）、
+  **烽沙** 补上「网页版 + 服务端脚本」；骑砍2 补 **FireControl 5.5.0** 与 12-11 的 IL 反读
+  记录；欧陆5 已是「神话宪朝·海南 v0.20.3」；17 条全部补 `updated` 字段。
+- 两个页面（独立门户 + PChabit 门户页）都新增「资料更新」行，卡片能直接看出哪条落后。
+- 门户 HTML 的 `RAW_DATA` 统一重写成 JSON 字面量（仍是合法 JS），卡片 `facts` 区新增「更新」格。
+- 独立门户改成 `<script src="projects.js">` 载入数据（`file://` 下 fetch 会被 CORS 拦，script 不会），
+  `projects.js` / `projects.json` 由 `E:\work\portal_update.js` 同源生成：**改完数据跑一次脚本，
+  两个门户同时刷新**，页面内置数组只作兜底。
+
+## 4.12.78
+
+### 新入口「游戏门户」+ 修桌面 Dock 点击卡死
+
+**游戏门户**
+
+- 导航「关联项目」上方新增 **游戏门户** 一级入口（`dist/pages/portal.html`，14+1 条项目、
+  封面随 dist 一起打包在 `pages/portal-assets/`），支持搜索、分类筛选、运行状态圆点。
+- 卡片动作全部走 IPC：工程目录 / 游戏目录 / 文档下拉 → 新命令 `open_path`（只放行
+  `E:\游戏相关`、`E:\Game`、`E:\SYNC` 三棵子树，canonicalize 后比对）；网页面板 →
+  `portal_ping`（TCP 600 ms 探测，在线才亮绿点）+ `open_url`；Steam → `open_url` 新增
+  `steam://` 放行。
+- 源头门户 `E:\游戏相关\游戏门户\游戏项目门户.html` 同步更新数据：欧陆风云5 → 神话宪朝·海南
+  v0.20.3；骑砍2 补「修仙·飞剑 v2.31.0」；两个变量笔记项目补 version；新增「烽沙」条目。
+
+**Dock 卡死（点一下整个 PChabit 未响应）**
+
+- 根因一：Dock 窗口会抢焦点 → `GetForegroundWindow` 变成自己 → 全屏判定翻成 false →
+  恢复 → 再抢 → 再翻。日志里 741 次「进入全屏/退出全屏」，40 ms 一轮 show/hide 风暴把
+  WebView2 打死。→ 建窗后加 `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`，并给全屏判定加防抖
+  （连续 3 次 120 ms 才切换、两次切换至少隔 800 ms）。
+- 根因二（4.12.53 同类问题复发）：`dock_resize/dock_ready/dock_hover/dock_open_main/
+  dock_toggle/dock_running` 全是同步命令，跑在主线程里做窗口调用。→ 全部改 `async` +
+  `spawn_blocking`；`dock_launch` 里「目标是 PChabit 自身」不再绕 `run_on_main_thread`
+  同步建窗，直接在当前后台线程亮窗口。
+- `work_area()` 不再调 `app.primary_monitor()`（跨线程问一次事件循环，主线程里调会自己等
+  自己），改用 `GetDpiForWindow / GetDpiForSystem` 纯 Win32 取缩放比。
+- 建窗加互斥锁，修掉并发建出两扇同名 Dock 窗口；`animate_to` 加代数，高频进出不再堆动画线程；
+  运行圆点进程枚举移出主线程并加 1 s 缓存。
+- `log_line` 超过 8 MB 自动滚一份 `.1`（此前只追加，单文件涨到 30 MB）。
+
+## 4.12.77
+
+### 应用切换关系：节点使用时长不再显示 0
+
+- 桑基图节点对象缺少 `value` 字段，ECharts tooltip 读 `params.data.value` 时永远是
+  `undefined`，悬停任何应用都显示「使用时长: 0 分钟」。
+- 节点补上 `value: n.value`（分钟），与后端 `sankey_json` 的统计口径一致。
+
+## 4.12.76
+
+### 修正「使用时间」小时分布与应用切换口径
+
+- **小时分布按真实覆盖切分**：跨小时会话不再整段计入开始小时（曾出现「0 点用了 205 分钟」
+  这种单小时 >60 分钟的异常）。影响应用详情「24 小时分布」、首页「24 小时活跃/首末活跃」、
+  活动分析「小时热力/高效时段」。
+- 首页仪表盘查询修正列索引错位：此前把 `EndTime` 当成 `StartTime` 读取，
+  「首末活跃」与小时分布都按结束时间计算。
+- **应用切换只算进程变化**：`DailySummaries.AppSwitches` 由「会话数 - 1」改为
+  「相邻会话进程不同且间隔 ≤30 秒」，与「应用切换关系」图同口径；不再把浏览器标题变化产生的
+  切片算成一次切换（此前约虚高 1 倍，影响活动分析抗打断评分）。
+- **修正自身进程过滤笔误**：`pchabit-shell` → `pchabitshell`。发布进程名是 `PChabitShell`
+  （无连字符），旧写法永远匹配不上，导致自身窗口被记成应用并出现在切换关系图里。
+
+## 4.12.75
+
+### 「关联项目」提升为一级入口
+
+- 左侧导航底部新增「关联项目」，独立成页（`pages/projects.html`），不再只藏在设置页里。
+- 页面用卡片展示 AppDock / PictureButler / ComfyUI天问启动器 / 超级启动板：
+  44px 程序图标 + 名称 + 说明 + 「启动」按钮，启动中/成功/失败都有状态反馈。
+- 该页不查库：`ensureData` / 自动刷新都跳过，只在手动刷新时重新取一次项目图标。
+
+## 4.12.74
+
+### 关联项目入口显示程序图标
+
+- 设置页「关联项目」四行（AppDock / PictureButler / ComfyUI天问启动器 / 超级启动板）
+  在名称前显示 20px 程序图标，不再只有文字。
+- 新增 `project_icons` 命令：按 exe 路径直接取图标（不要求程序正在运行）；
+  取不到时回退首字母徽标，不破坏布局。
+- `launch_project` 与图标共用同一份项目白名单，避免两处路径漂移。
+
+## 4.12.73
+
+### Dock 全屏检测延迟压到 40ms
+
+- 光标/全屏监控轮询由 80ms 改为 40ms：全屏游戏、全屏视频切换的瞬间，
+  Dock 最多残留 40ms 就被整体隐藏，肉眼不可见。
+
+## 4.12.72
+
+### 全屏游戏 / 视频时彻底不出现 Dock
+
+- 新增全屏检测：`SHQueryUserNotificationState`（D3D 独占全屏 / 演示 / 全屏应用）
+  + 前台窗口「无标题栏且矩形覆盖整个显示器」（无边框全屏、浏览器视频全屏）。
+- 检测到全屏：Dock 窗口**整个隐藏**（不保留 3px 触发条），也不做任何置顶/移动/聚焦；
+  光标监控直接跳过，页面悬停通知也忽略。
+- 全屏期间不新建 Dock 窗口；PChabit 若在全屏游戏启动时运行，等退出全屏后再补建。
+- 退出全屏后按配置恢复：自动隐藏仍停在边缘，非自动隐藏恢复贴在原方位。
+- 普通最大化窗口（保留标题栏）不会被误判，Dock 照常可用。
+
+## 4.12.71
+
+### 修复点击桌面 Dock 卡死
+
+- 根因：`dock_launch` 是同步命令，跑在 Tauri 主线程上。点「PChabit」这一格时，
+  `focus_existing` 会把 Dock 自己的窗口当成「已有窗口」，在主线程里对它做
+  `SetForegroundWindow` / `SetWindowPos`，重入 WebView2 的输入回调后整个壳未响应。
+- `dock_launch` 改为 `spawn_blocking` 后台执行；`focus_existing` 跳过本进程窗口；
+  目标是 PChabit 自身时直接走「打开主窗口」。
+- 全链路加日志（启动请求 / focus 结果 / 调 ShellExecute / 完成耗时），
+  下次异常可直接从 `pchabit-shell.log` 定位卡在哪一步。
+
+## 4.12.70
+
+### 修复应用详情「键鼠」统计异常
+
+- 根因：`KeyboardSessions` / `MouseSessions` 的 `Date` 存的是 `YYYY-MM-DD 00:00:00`，
+  而详情查询传入的边界带 7 位小数秒；直接字符串比较会把**起始日**排除，
+  选「今日」时键鼠恒为 0，选 7 天也会少算第一天。改为按 `substr(Date,1,10)` 比较日期（含首尾）。
+- 详情 KPI 的「键鼠」改为同时显示「X 键 / Y 击」，并标注「所选范围累计」；
+  此前只显示点击，纯键盘使用（如编辑器）会误显示「0 点击」。
+
+## 4.12.69
+
+### 融入 AppDock 的桌面 Dock
+
+- 新增常驻桌面入口条（透明、无边框、置顶、不进任务栏）：收藏 → 常用 → 「我的项目」，
+  悬停放大、相邻图标互相推挤，运行中的程序下方亮绿点；单击启动或切到已有窗口。
+- 支持 AppDock 配置里的四边停靠（上/下/左/右）、自动隐藏（平时留 3px，鼠标碰到滑出，
+  离开 420ms 收起）、图标大小/间距、透明或磨砂卡片。
+- 条目、启动目标与 64px 图标来自 AppDock 3.10.1 新增的 `--dockjson`，
+  配置直接共用 `%APPDATA%\AppDock\config.json` 的 `dock` 段；
+  在 AppDock 里改收藏/方位，PChabit 每 2 秒跟随。
+- 顶栏新增「桌面 Dock」开关，写回同一份配置；右键 Dock（图标或空白）打开 PChabit 主窗口。
+- Dock 随壳常驻：最小化到托盘或 headless 采集宿主运行时也保持显示；找不到 AppDock 时静默不显示。
+
+## 4.12.68
+
+### 顶栏新增「结束代理」
+
+- 在「启动代理」旁新增「结束代理」按钮，调用超级启动板 2.2.8 新增的 `sl-cli down`，
+  停止当前运行的代理内核（与面板「停止」同一套进程树/状态清理）。
+- 没有运行中的内核时返回成功，按钮可重复点击；前端 10 秒超时兜底，失败/超时恢复按钮。
+- 结束后自动刷新内核下拉的「运行中」标记。
+
+## 4.12.67
+
+### 所有应用列表在名称前显示 exe 图标
+
+- 新增公共脚本 `pages/appicon.js`：统一调 `app_icons` 批量取图标、进程名缓存、缺图首字母占位；
+  `theme.css` 增加全局 `.ico` 样式。
+- 仪表盘「今日应用排行」「高负载应用」、时间线泳道、键鼠活动排行、网络流量进程排行、
+  进程网速浮窗、分类详情弹层、应用详情页标题，全部在名称前显示图标。
+- 饼图（按应用）图例与悬浮提示、桑基图节点与悬浮提示也带图标。
+- 数据层为仪表盘 Top 应用、时间线应用、饼图应用补充 `processName` 字段，
+  避免显示名（`AppName`）取不到 exe 图标。
+
+## 4.12.66
+
+### 修复「启动代理」一直停在启动中 + 可选择代理内核
+
+- 顶栏「启动代理」左侧新增内核下拉：列出 Clash.Meta / Hysteria / sing-box 等，
+  默认选中正在运行或观测可用的内核，点击按钮就启动所选内核。
+- 前端增加 20 秒超时兜底，超时/失败都会恢复按钮并显示结果，不再一直停在「启动中…」。
+- 后端新增 `proxy_cores` 命令（调用 `sl-cli cores` 轻量读取列表）。
+- 配合超级启动板 2.2.7：`sl-cli up` 去掉完整 StateBuilder，启动耗时明显下降。
+
+## 4.12.65
+
+### 顶栏「启动代理」+「超级启动板」
+
+代理几乎是必开软件，但每次打开超级启动板太繁琐。顶栏新增两个按钮：
+
+- **启动代理**：调用超级启动板的 `sl-cli up`，后台启动默认内核（已在运行则直接返回），
+  不打开面板；结果在按钮上短暂反馈。
+- **超级启动板**：需要更新 IP、DNS、代理分流等操作时再打开面板。
+
+内核以分离模式启动，CLI 退出后继续运行；调用路径可用环境变量 `PCHABIT_SLCLI` 覆盖。
+
+## 4.12.64
+
+### ComfyUI 启动器更名为「ComfyUI天问启动器」
+
+设置 → 关联项目的显示名同步更新（可执行文件仍是 `D:\ComfyUI\comfy-launcher.exe`），
+避免与 ComfyUI 本体或绘世启动器混淆。
+
+## 4.12.63
+
+### 关联项目补齐「超级启动板」
+
+设置 → 关联项目新增超级启动板（`E:\Proxy\publish\rust-win-x64\SuperLauncher.exe`，
+代理软件启动板），与 AppDock / PictureButler / ComfyUI 启动器并列。
+`launch_project` 白名单新增 `superlauncher` 键。
+
+## 4.12.62
+
+### 四个自研项目互通：设置页「关联项目」
+
+设置页新增「关联项目」分组，可一键启动同机部署的另外三个项目：
+
+- AppDock：`D:\Tool\AppDock\appdock.exe`
+- PictureButler：`D:\Tool\PictureButler\PictureButler.exe`
+- ComfyUI 启动器：`D:\ComfyUI\comfy-launcher.exe`
+
+实现：`main.rs` 新增 `launch_project(target)` 命令，走 `ShellExecuteW` 并带工作目录；
+只认白名单键（`appdock` / `picturebutler` / `comfyui`），前端不能传任意路径。
+目标缺失时返回明确错误并显示在按钮旁。同时把 `open_url` 里内联的 `ShellExecuteW`
+声明抽成模块级 `shell_execute` 复用。
+
 ## 4.12.61
 
 ### 崩溃问题的补充加固（4.12.60 之后的全面复查）

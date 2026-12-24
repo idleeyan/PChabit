@@ -1,0 +1,12 @@
+[package]
+name = "pchabit-notes-core"
+version = "0.1.0"
+edition = "2021"
+description = "PChabit 便签多端同步核心：固定 JSON 协议、LWW 合并、删除墓碑（无 SQLite/网络依赖，桌面与安卓共用）"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3

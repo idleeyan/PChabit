@@ -584,35 +584,83 @@ pub fn icon_for(proc_name: &str) -> Option<String> {
             return v.clone();
         }
     }
-    let url = resolve_exe(&key).and_then(|path| {
-        let wpath = wide(&path);
-        let mut info = SHFILEINFOW {
-            hIcon: std::ptr::null_mut(),
-            iIcon: 0,
-            dwAttributes: 0,
-            szDisplayName: [0; MAX_PATH],
-            szTypeName: [0; 80],
-        };
-        unsafe {
-            let rc = SHGetFileInfoW(
-                wpath.as_ptr(),
-                FILE_ATTRIBUTE_NORMAL,
-                &mut info,
-                std::mem::size_of::<SHFILEINFOW>() as u32,
-                SHGFI_ICON,
-            );
-            if rc == 0 || info.hIcon.is_null() {
-                return None;
-            }
-            let bmp = hicon_to_bmp(info.hIcon);
-            DestroyIcon(info.hIcon);
-            bmp.map(|b| format!("data:image/bmp;base64,{}", base64(&b)))
-        }
-    });
+    let url = resolve_exe(&key).and_then(|path| icon_from_exe_path(&path));
     if let Ok(mut map) = cache().lock() {
         map.insert(key, url.clone());
     }
     url
+}
+
+/// 直接按 exe 路径取图标（关联项目入口用；这些程序未必在运行，进程名反查不到）。
+pub fn icon_for_exe_path(exe_path: &str) -> Option<String> {
+    if !std::path::Path::new(exe_path).is_file() {
+        return None;
+    }
+    icon_from_exe_path(exe_path)
+}
+
+fn icon_from_exe_path(exe_path: &str) -> Option<String> {
+    let wpath = wide(exe_path);
+    let mut info = SHFILEINFOW {
+        hIcon: std::ptr::null_mut(),
+        iIcon: 0,
+        dwAttributes: 0,
+        szDisplayName: [0; MAX_PATH],
+        szTypeName: [0; 80],
+    };
+    unsafe {
+        let rc = SHGetFileInfoW(
+            wpath.as_ptr(),
+            FILE_ATTRIBUTE_NORMAL,
+            &mut info,
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON,
+        );
+        if rc == 0 || info.hIcon.is_null() {
+            return None;
+        }
+        let bmp = hicon_to_bmp(info.hIcon);
+        DestroyIcon(info.hIcon);
+        bmp.map(|b| format!("data:image/bmp;base64,{}", base64(&b)))
+    }
+}
+
+/// 当前进程 exe 名（去 .exe、小写），供桌面 Dock 显示运行圆点。
+pub(crate) fn running_stems() -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap.is_null() || snap as isize == -1 {
+            return out;
+        }
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            cntUsage: 0,
+            th32ProcessID: 0,
+            th32DefaultHeapID: 0,
+            th32ModuleID: 0,
+            cntThreads: 0,
+            th32ParentProcessID: 0,
+            pcPriClassBase: 0,
+            dwFlags: 0,
+            szExeFile: [0; MAX_PATH],
+        };
+        if Process32FirstW(snap, &mut entry) != 0 {
+            loop {
+                let name = from_wide(&entry.szExeFile).to_lowercase();
+                if let Some(stem) = name.strip_suffix(".exe") {
+                    if !stem.is_empty() {
+                        out.insert(stem.to_string());
+                    }
+                }
+                if Process32NextW(snap, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snap);
+    }
+    out
 }
 
 /// 批量取图：给详情页 / 分类页一次要几十个应用用。

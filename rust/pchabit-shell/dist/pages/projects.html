@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>关联项目</title>
+<script src="theme-boot.js"></script>
+<link rel="stylesheet" href="theme.css" />
+<style>
+  html, body { height: 100%; }
+  body { padding: 18px; overflow: auto; background: var(--bg); }
+  .lead { color: var(--mute); font-size: 12px; margin: 2px 0 16px; }
+  .grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+  .card {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 16px 14px;
+    transition: border-color .14s, background .14s, transform .14s;
+  }
+  .card:hover {
+    border-color: var(--gold); background: var(--surface-2);
+    transform: translateY(-1px);
+  }
+  .logo {
+    width: 44px; height: 44px; flex: none; border-radius: 10px;
+    object-fit: contain; background: var(--surface-3);
+  }
+  .logo.ph {
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); color: var(--dim);
+    font-size: 20px; font-weight: 700;
+  }
+  .info { flex: 1; min-width: 0; }
+  .name { font-size: 14.5px; font-weight: 600; color: var(--text); }
+  .desc { font-size: 11.5px; color: var(--mute); margin-top: 3px; }
+  .st { font-size: 11px; color: var(--mute); margin-top: 7px; min-height: 14px; }
+  .st.ok { color: var(--gold-hi); }
+  .st.err { color: #e05d5d; }
+  .go {
+    flex: none; font: inherit; font-size: 12px; padding: 6px 16px;
+    border-radius: 7px; cursor: pointer;
+    background: var(--surface-3); border: 1px solid var(--border);
+    color: var(--text); transition: all .14s;
+  }
+  .go:hover {
+    background: var(--gold-soft); border-color: var(--gold); color: var(--gold-hi);
+  }
+  .go:disabled { opacity: .55; cursor: default; }
+</style>
+</head>
+<body>
+  <div class="lead">本机部署的自研项目，点击「启动」直接打开（与设置页共用同一份白名单）。</div>
+  <div class="grid" id="grid"></div>
+<script>
+(function () {
+  var PROJECTS = [
+    ['appdock', 'AppDock', '桌面 Dock 启动器'],
+    ['picturebutler', 'PictureButler', '图片批量处理'],
+    ['comfyui', 'ComfyUI天问启动器', 'ComfyUI 环境启动'],
+    ['superlauncher', '超级启动板', '代理软件启动']
+  ];
+  var slots = [];
+
+  function invoke(cmd, args) {
+    if (!window.__TAURI__ || !window.__TAURI__.core) return Promise.reject('IPC 不可用');
+    return window.__TAURI__.core.invoke(cmd, args || {});
+  }
+
+  function build() {
+    var grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    slots = [];
+    PROJECTS.forEach(function (p) {
+      var card = document.createElement('div');
+      card.className = 'card';
+
+      var ph = document.createElement('div');
+      ph.className = 'logo ph';
+      ph.textContent = p[1].charAt(0).toUpperCase();
+      slots.push({ id: p[0], ph: ph });
+
+      var info = document.createElement('div');
+      info.className = 'info';
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = p[1];
+      var desc = document.createElement('div');
+      desc.className = 'desc';
+      desc.textContent = p[2];
+      var st = document.createElement('div');
+      st.className = 'st';
+      info.appendChild(name);
+      info.appendChild(desc);
+      info.appendChild(st);
+
+      var btn = document.createElement('button');
+      btn.className = 'go';
+      btn.textContent = '启动';
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        st.className = 'st';
+        st.textContent = '正在启动…';
+        invoke('launch_project', { target: p[0] }).then(function (n) {
+          st.className = 'st ok';
+          st.textContent = '已启动 ' + n;
+        }).catch(function (e) {
+          st.className = 'st err';
+          st.textContent = String((e && e.message) || e);
+        }).finally(function () {
+          setTimeout(function () { btn.disabled = false; }, 600);
+        });
+      });
+
+      card.appendChild(ph);
+      card.appendChild(info);
+      card.appendChild(btn);
+      grid.appendChild(card);
+    });
+    loadIcons();
+  }
+
+  // 程序图标：按 exe 路径取，程序没运行也能拿到；取不到保留首字母
+  function loadIcons() {
+    invoke('project_icons').then(function (m) {
+      var icons = m || {};
+      slots.forEach(function (s) {
+        var url = icons[s.id];
+        if (!url || !s.ph.parentNode) return;
+        var img = new Image();
+        img.className = 'logo';
+        img.src = url;
+        img.alt = '';
+        s.ph.parentNode.replaceChild(img, s.ph);
+      });
+    }).catch(function () { });
+  }
+
+  window.refreshProjects = loadIcons;
+  build();
+})();
+</script>
+</body>
+</html>

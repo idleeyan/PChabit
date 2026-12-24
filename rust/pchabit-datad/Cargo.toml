@@ -12,6 +12,7 @@ path = "src/main.rs"
 rusqlite = { version = "0.31", features = ["bundled"] }
 rust_xlsxwriter = "0.102.0"
 serde_json = "1"
+pchabit-notes-core = { path = "../pchabit-notes-core" }
 
 [profile.release]
 opt-level = 3

@@ -23,7 +23,18 @@
     font-size:11.5px; color:var(--mute); }
 .tag { padding:1px 6px; border-radius:5px; background:var(--bg); border:1px solid var(--border); }
 .body { white-space:pre-wrap; word-break:break-word; font-size:13px; line-height:1.65;
-    font-family:var(--font); }
+    font-family:var(--font); cursor:text; border-radius:6px; transition:background .12s ease; }
+.body:hover { background:color-mix(in srgb, currentColor 7%, transparent); }
+/* 就地预览/编辑：两层同字体、同行距、同宽度、同起始位置，切换不弹窗、不挪字 */
+.textwrap { position:relative; }
+textarea.edit { display:none; width:100%; box-sizing:border-box; margin:0; padding:0;
+    border:0; outline:none; resize:none; overflow:hidden; background:transparent;
+    color:var(--text); white-space:pre-wrap; word-break:break-word;
+    font-size:13px; line-height:1.65; font-family:var(--font); }
+.note.editing .body { display:none; }
+.note.editing textarea.edit { display:block; }
+.note.editing { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--gold,#d8b36a) 55%, transparent); }
+.acts button:disabled { opacity:.5; cursor:default; }
 .body a { color:var(--gold-hi); text-decoration:underline; cursor:pointer; }
 .body b { color:var(--gold-hi); }
 .body code { background:var(--surface-2); border:1px solid var(--border); border-radius:4px;
@@ -128,26 +139,24 @@
       bar.appendChild(left);
       bar.appendChild(right);
       box.appendChild(bar);
-      box.appendChild(paintBody(n.content || ''));
-
-      // 编辑区（默认隐藏，点「编辑」才出现，避免误改）
+      // 正文：预览层与编辑层放在同一容器里原地切换，不弹窗、不跳布局
+      var wrap = document.createElement('div');
+      wrap.className = 'textwrap';
+      var body = paintBody(n.content || '');
       var editor = document.createElement('textarea');
-      editor.value = n.content || '';
-      editor.style.cssText = 'display:none;width:100%;min-height:90px;resize:vertical;' +
-        'box-sizing:border-box;margin-top:6px;background:var(--bg);color:var(--text);' +
-        'border:1px solid #263349;border-radius:6px;padding:6px 8px;' +
-        'font:12px/1.5 "Consolas","Microsoft YaHei",monospace;';
-      box.appendChild(editor);
+      editor.className = 'edit';
+      editor.spellcheck = false;
+      wrap.appendChild(body);
+      wrap.appendChild(editor);
+      box.appendChild(wrap);
 
       var acts = document.createElement('div');
       acts.className = 'acts';
-      var bEdit = mkBtn('编辑', 'act');
-      var bSave = mkBtn('保存', 'act pri');
-      bSave.style.display = 'none';
+      var bEdit = mkBtn('编辑', 'act pri');
       var bPin = mkBtn(n.pinned ? '取消置顶' : '置顶', 'act');
       var bDesk = mkBtn('放到桌面', 'act');
       var bDel = mkBtn('删除', 'act');
-      acts.appendChild(bEdit); acts.appendChild(bSave);
+      acts.appendChild(bEdit);
       acts.appendChild(bPin); acts.appendChild(bDesk); acts.appendChild(bDel);
       box.appendChild(acts);
 
@@ -155,26 +164,99 @@
       msg.className = 'msg';
       acts.appendChild(msg);
 
-      bEdit.onclick = function () {
-        var on = editor.style.display === 'none';
-        editor.style.display = on ? 'block' : 'none';
-        bSave.style.display = on ? 'inline-block' : 'none';
-        bEdit.textContent = on ? '收起' : '编辑';
-      };
-      bSave.onclick = function () {
-        call('notes_update', { id: n.id, content: editor.value }, msg, '已保存');
-      };
-      bPin.onclick = function () {
+      var editing = false, saving = false, original = n.content || '';
+
+      function autoGrow() {
+        editor.style.height = 'auto';
+        editor.style.height = Math.max(editor.scrollHeight, 46) + 'px';
+      }
+      function enterEdit() {
+        if (editing || saving) return;
+        editing = true;
+        original = n.content || '';
+        editor.value = original;
+        var minH = body.offsetHeight;
+        box.classList.add('editing');
+        bEdit.textContent = '完成';
+        requestAnimationFrame(function () {
+          autoGrow();
+          if (minH > editor.offsetHeight) editor.style.height = minH + 'px';
+          editor.focus();
+          var len = editor.value.length;
+          try { editor.setSelectionRange(len, len); } catch (e) { }
+        });
+      }
+      function showPreview() {
+        editing = false;
+        box.classList.remove('editing');
+        body.innerHTML = mdToHtml(n.content || '');
+        bEdit.textContent = '编辑';
+      }
+      // 提交编辑；resolve(true) 表示已退出编辑态，false 表示校验/保存失败需留在原地
+      function commit() {
+        if (!editing) return Promise.resolve(true);
+        if (saving) return Promise.resolve(false);
+        var v = editor.value;
+        if (v === original) { showPreview(); return Promise.resolve(true); }
+        if (!v.trim()) {
+          msg.textContent = '内容不能为空；要移除请点删除';
+          editor.focus();
+          return Promise.resolve(false);
+        }
+        saving = true;
+        bEdit.disabled = true;
+        return window.__TAURI__.core.invoke('notes_update', { id: n.id, content: v })
+          .then(function () {
+            n.content = v;
+            msg.textContent = '已保存';
+            showPreview();
+            return true;
+          })
+          .catch(function (e) {
+            msg.textContent = '保存失败：' + e;
+            editor.focus();
+            return false;
+          })
+          .finally(function () { saving = false; bEdit.disabled = false; });
+      }
+      function cancelEdit() {
+        if (saving) return;
+        editor.value = original;
+        showPreview();
+      }
+
+      // 点正文直接进入编辑；点链接仍交给系统浏览器；正在划选文字时不抢焦点
+      body.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('a[data-url]')) return;
+        var sel = window.getSelection ? String(window.getSelection()).trim() : '';
+        if (sel) return;
+        enterEdit();
+      });
+      editor.addEventListener('input', autoGrow);
+      editor.addEventListener('keydown', function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') { ev.preventDefault(); commit(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); cancelEdit(); }
+      });
+      // 点到卡片外自动保存；点本卡按钮时在 mousedown 阻止失焦，由按钮逻辑显式提交，避免重复/竞争
+      editor.addEventListener('blur', function () { if (editing && !saving) commit(); });
+      acts.addEventListener('mousedown', function (ev) {
+        if (editing && ev.target && ev.target.tagName === 'BUTTON') ev.preventDefault();
+      });
+
+      bEdit.onclick = function () { if (editing) commit(); else enterEdit(); };
+      bPin.onclick = async function () {
+        if (editing && !(await commit())) return;
         call('notes_pin', { id: n.id, pinned: !n.pinned }, msg, n.pinned ? '已取消置顶' : '已置顶');
       };
-      bDesk.onclick = function () {
+      bDesk.onclick = async function () {
+        if (editing && !(await commit())) return;
         msg.textContent = '执行中…';
         window.__TAURI__.core.invoke('note_desktop_set', { id: n.id, on: true })
-          .then(function () { msg.textContent = '已放到桌面（拖它的标题栏可移动，位置会自动记住）'; })
+          .then(function () { msg.textContent = '已放到桌面（拖标题栏可移动，位置自动记住）'; })
           .catch(function (e) { msg.textContent = '失败：' + e; });
       };
       bDel.onclick = function () {
-        if (!confirm('删除这条便签？（软删除，可从 WPF 恢复）')) return;
+        if (!confirm('删除这条便签？（软删除）')) return;
         call('notes_delete', { id: n.id }, msg, '已删除');
       };
 

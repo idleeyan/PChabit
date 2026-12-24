@@ -26,6 +26,7 @@ thead th.r, td.r { text-align:right; }
 .days .v { font-size:10.5px; color:var(--dim); }</style>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 </head>
 <body>
 <header>
@@ -88,7 +89,10 @@ thead th.r, td.r { text-align:right; }
     return (i === 0 ? Math.round(v) : v.toFixed(2)) + ' ' + u[i];
   }
 
+  var LAST_NET = null;
+
   function renderNet(d) {
+    LAST_NET = d;
     if (!d || d.ok === false) {
       document.getElementById('meta').textContent = '读取失败：' + ((d && d.error) || '未知错误');
       return 'error';
@@ -130,7 +134,10 @@ thead th.r, td.r { text-align:right; }
     procs.forEach(function (x) {
       var tr = document.createElement('tr');
       var td = el('td');
-      td.appendChild(el('span', 'nm', x.name));
+      var nm = el('span', 'nm');
+      PCIcons.add(nm, x.name, x.name);
+      nm.appendChild(document.createTextNode(x.name));
+      td.appendChild(nm);
       var bar = el('div', 'pbar');
       var fill = el('i');
       fill.style.width = Math.max(2, ((x.share || 0) / maxShare) * 100) + '%';
@@ -141,6 +148,12 @@ thead th.r, td.r { text-align:right; }
       tr.appendChild(el('td', 'r', (x.share || 0).toFixed(1) + '%'));
       tr.appendChild(el('td', 'r', x.upText));
       tb.appendChild(tr);
+    });
+
+    PCIcons.load(procs.map(function (x) { return x.name; }), function () {
+      if (LAST_NET) {
+        try { renderNet(LAST_NET); } catch (e) { }
+      }
     });
 
     // 24 小时

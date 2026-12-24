@@ -458,10 +458,10 @@ fn compute(
         d += 1;
     }
 
-    // 24h 热力
+    // 24h 热力：跨小时会话按真实覆盖切分，避免单小时出现 >60 分钟
     let mut by_hour = [0.0f64; 24];
     for s in cur.iter() {
-        by_hour[s.hour as usize] += s.minutes();
+        crate::add_hourly(&mut by_hour, s.start, s.end);
     }
     let max_hour = by_hour.iter().cloned().fold(0.0f64, f64::max).max(1.0);
     let hour_heat: Vec<Value> = (0..24)
@@ -885,11 +885,16 @@ fn build_insights(
         }));
     }
 
-    // 高效小时
-    let mut by_hour: BTreeMap<u32, f64> = BTreeMap::new();
+    // 高效小时：同样按小时边界切分（整段计入起始小时会让长会话把某个小时顶到 >60 分钟）
+    let mut hour_buckets = [0.0f64; 24];
     for s in sessions {
-        *by_hour.entry(s.hour).or_insert(0.0) += s.minutes();
+        crate::add_hourly(&mut hour_buckets, s.start, s.end);
     }
+    let by_hour: BTreeMap<u32, f64> = hour_buckets
+        .iter()
+        .enumerate()
+        .map(|(h, m)| (h as u32, *m))
+        .collect();
     let top_hour = by_hour
         .iter()
         .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))

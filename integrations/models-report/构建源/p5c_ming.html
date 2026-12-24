@@ -1,0 +1,79 @@
+<h2><span class="no">8</span> 新增对比主体：Ming-Image-0.2-Design<span class="sub">2026-11-25 开源 · 6B · MIT · RGBA</span></h2>
+<div class="card">
+<p class="note"><b>为什么单独补一章：</b>前 7 章的数据快照停在 <b>2026-10-25</b>，而 Ming-Image-0.2-Design 于 <b>2026-11-25</b> 才开源（Design-Layer 0.2 于 12-01 开源），因此没有被 v3 的五模型表格覆盖。本章按同一套维度补齐，并把结论并入第 7 章选型：<b>它不是通用编辑模型的替代品，而是「设计稿 / UI / 电商主图 / 透明素材」的新首选</b>。</p>
+<div class="stat-strip">
+  <div class="stat" style="border-left-color:var(--purple)"><div class="sv">1095 <span style="font-size:12px;color:var(--sub)">Elo</span></div><div class="sl">AA-Image-T2I v2.1 <b>开放权重第 1</b>（总榜约第 24）；较 Ming-Image-0.1 提升约 +94</div></div>
+  <div class="stat" style="border-left-color:var(--green)"><div class="sv">MIT</div><div class="sl">许可证完全放开，商用无营收门槛、无需签约（六款中最宽松，与 MOSS 同级）</div></div>
+  <div class="stat" style="border-left-color:var(--blue)"><div class="sv">2048²</div><div class="sl">默认输出 2048×2048，12 步 / CFG 1.0；原生 RGBA，透明素材直出</div></div>
+  <div class="stat" style="border-left-color:var(--orange)"><div class="sv">80 GiB</div><div class="sl">官方验证显存；本地 int8 量化后 DiT 5.75GB + 编码器 11.93GB，社区可压到 16GB 左右</div></div>
+</div>
+
+<h3>8.1　关键规格（与五款同维度）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:130px">维度</th><th>Ming-Image-0.2-Design</th><th style="width:260px">与五款的差异</th></tr></thead>
+<tbody>
+<tr><td class="col0">开发者 / 发布</td><td>蚂蚁 inclusionAI（Ant Group）· 2026-11-25 开源；Design-Layer 0.2 于 2026-12-01 开源</td><td>六款中最新；比 Krea 2 晚约 5 个月</td></tr>
+<tr><td class="col0">定位</td><td><b>视觉设计文生图</b>：UI 稿、网页、信息图、海报、电商主图、空间效果图；支持单张参考图做设计编辑</td><td>与 MOSS 的「文字 + 布局」相近，但更偏商业设计稿与 RGBA 交付</td></tr>
+<tr><td class="col0">参数规模</td><td>6B 单流 DiT（30 层）+ <b>Ling mini 2.0 MoE 编码器 11.67B</b>（双 caption 流）+ VAE 0.13B；本地合计约 <b>17.9B</b></td><td>主干比 Qwen 2.1 小 1B，但编码器最重（11.67B）</td></tr>
+<tr><td class="col0">文本编码器</td><td>Ling mini 2.0（MoE 多模态 LLM）：256 query-token 连接器 + 第 5/12 层 LLM 状态双流；ComfyUI 用 W4A8 量化版</td><td>唯一使用非 Qwen 系编码器的主力模型</td></tr>
+<tr><td class="col0">VAE / 输出</td><td>Ming Image VAE（bf16，0.13B）；解码 <b>RGBA 四通道</b>，透明背景直出</td><td>与 Qwen 2.1 并列为「原生透明」两强</td></tr>
+<tr><td class="col0">分辨率 / 步数</td><td>默认 2048×2048（2K 档含 2560×1440、2432×1824、1664×2496）；<b>12 步 / CFG 1.0</b></td><td>步数最少的高分辨率设计模型（Klein 16 步、Qwen 25–40 步）</td></tr>
+<tr><td class="col0">参考图 / 编辑</td><td>单张参考图设计编辑；<b>不支持</b> mask 涂抹、多参考合成、扩图；图层分解由独立的 Design-Layer 0.2 模型完成</td><td>编辑能力远弱于 Qwen / Fibo / Klein，不能当通用编辑器</td></tr>
+<tr><td class="col0">权重 / 显存</td><td>BF16 约 12.3GB；本地 int8_convrot 5.75GB；W4A8 编码器 11.93GB；官方验证 80GiB，社区 int8 约 16GB</td><td>官方门槛最高；靠 int8 + offload 才落到消费卡</td></tr>
+<tr><td class="col0">许可证</td><td><span class="t-best tag">MIT</span>：可商用、可改、可再分发，无营收门槛</td><td>与 MOSS 并列最宽松；优于 Klein / Krea / Fibo / Qwen</td></tr>
+<tr><td class="col0">ComfyUI</td><td>原生模板（T2I RGBA）；提示词增强器可选 Qwen3.8-27B（非本地必需）</td><td>与 Klein / Qwen 同为「原生模板」档</td></tr>
+<tr><td class="col0">AA 文生图 Elo</td><td><span class="score-cell">1095</span> <span class="score-sub">±12（95% CI 1083–1107）· 开放权重第 1 · 总榜约第 24 · 2026-11-25 初步结果</span></td><td>高于 Klein 1043 / Qwen 1042 / Fibo 1039（10-25 快照）——<b>但两者时间点不同，不能直接当作同一期排名</b></td></tr>
+<tr><td class="col0">AA 编辑 Elo</td><td><span class="t-gray tag">未收录</span>（设计编辑不等同于通用图像编辑）</td><td>不要用编辑榜衡量它</td></tr>
+</tbody></table></div>
+<p class="warn" style="margin-top:10px"><b>评分口径提醒：</b>1095 来自发布方引用的 AA 初步结果（11-25），其对比对象 Qwen-Image-2.1 在该快照中为 1049±11；第 3 章的 1042±12 是 10-25 快照。<b>两套数字不可直接相减</b>；能确认的是：Ming 发布时在「开放权重」筛选中排第 1，且区间与 Qwen 不重叠。</p>
+</div>
+
+<h3>8.2　能力矩阵（并入第 2 章 15 项）</h3>
+<div class="card">
+<div class="tbl"><table>
+<thead><tr><th style="width:160px">能力项</th><th>Ming-Image-0.2-Design</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td class="col0">文生图</td><td><span class="t-best tag">✓ 强</span></td><td>设计向 T2I，2048² 默认，复杂版式与光照</td></tr>
+<tr><td class="col0">指令编辑</td><td><span class="t-warn tag">部分</span></td><td>单张参考图的设计编辑，不是通用「一句话改图」</td></tr>
+<tr><td class="col0">局部 / 涂抹编辑</td><td><span class="t-bad tag">✗</span></td><td>无 mask 工作流</td></tr>
+<tr><td class="col0">多参考合成</td><td><span class="t-bad tag">✗</span></td><td>仅单参考</td></tr>
+<tr><td class="col0">文字渲染</td><td><span class="t-best tag">✓✓ 最强档</span></td><td>与 MOSS 同属第一梯队，适合标题/正文/UI 文案</td></tr>
+<tr><td class="col0">文字编辑（改图内文字）</td><td><span class="t-warn tag">部分</span></td><td>单参考重排/重生成，非像素级擦改</td></tr>
+<tr><td class="col0">透明图 RGBA</td><td><span class="t-best tag">✓ 原生</span></td><td>四通道 VAE 直出，设计交付免抠图</td></tr>
+<tr><td class="col0">扩图 outpainting</td><td><span class="t-bad tag">✗</span></td><td>不支持</td></tr>
+<tr><td class="col0">风格参考 / 迁移</td><td><span class="t-warn tag">部分</span></td><td>单参考图；无风格 LoRA 生态（暂）</td></tr>
+<tr><td class="col0">身份保持</td><td><span class="t-warn tag">部分</span></td><td>非人像一致性专长</td></tr>
+<tr><td class="col0">结构化 / 布局控制</td><td><span class="t-best tag">✓</span></td><td>按段落描述版式；无 JSON bbox（与 MOSS 不同）</td></tr>
+<tr><td class="col0">参数化迭代</td><td><span class="t-warn tag">部分</span></td><td>靠提示词版本化，无结构化 JSON 返回</td></tr>
+<tr><td class="col0">负向提示词</td><td><span class="t-warn tag">部分</span></td><td>CFG 1.0，负向影响有限</td></tr>
+<tr><td class="col0">开源权重</td><td><span class="t-best tag">✓ MIT</span></td><td>最宽松许可</td></tr>
+<tr><td class="col0">本地 ComfyUI 原生</td><td><span class="t-best tag">✓ 模板</span></td><td>官方 T2I RGBA 模板</td></tr>
+</tbody></table></div>
+</div>
+
+<h3>8.3　本地文件与配套</h3>
+<div class="card">
+<div class="tbl"><table>
+<thead><tr><th>文件</th><th>角色</th><th>体积 / 参数</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>ming_image_0.2_design_int8_convrot.safetensors</td><td>生成主干</td><td>5.75 GB / 6.16B</td><td>30 层单流 DiT，int8 · convrot</td></tr>
+<tr><td>ming_image_0.2_ling_mini_2.0_w4a8.safetensors</td><td>文本编码器</td><td>11.93 GB / 11.67B</td><td>MoE 多模态 LLM，W4A8；<b>不能换用 Qwen3-VL</b></td></tr>
+<tr><td>ming_image_vae_bf16.safetensors</td><td>VAE</td><td>0.24 GB / 0.13B</td><td>RGBA 四通道解码</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px"><b>落地建议：</b>先用 1024² 试提示词与版式，再上 2048²；CFG 固定 1.0、12 步；显存不足时优先保留编码器在显存、DiT 用 int8 + offload（编码器 11.93GB 是真正的瓶颈）。<b>它不负责抠图/扩图/换装</b>——这些仍交给 Qwen 2.1 / Fibo 2.0。</p>
+</div>
+
+<h3>8.4　与五款的取舍</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:190px">你的任务</th><th style="width:190px">首选</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>UI 稿 / 网页 mockup / 信息图</td><td class="hl"><b>Ming-Image 0.2</b></td><td>设计向训练 + 2048² + 文字渲染第一梯队 + RGBA 直出</td></tr>
+<tr><td>电商主图 / 广告版式 / 空间效果图</td><td class="hl"><b>Ming-Image 0.2</b></td><td>复杂构图与光照增强；MIT 可商用</td></tr>
+<tr><td>纯文字排版（JSON 精确落位）</td><td><b>MOSS-Image</b></td><td>7Bench mIoU 0.88 / LongLongText 96.3；但无 RGBA、非编辑</td></tr>
+<tr><td>换装 / 改字 / 多图融合 / 抠图</td><td><b>Qwen-Image 2.1 / Fibo 2.0</b></td><td>Ming 只有单参考设计编辑，无 mask 与多参考</td></tr>
+<tr><td>4K / 版式 bbox / 像素级编辑</td><td><b>FLUX 3 Klein</b></td><td>Ming 止步 2K，且无 bbox 硬约束</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px"><b>结论：</b>Ming 的加入改变了「设计稿」场景的首选（MOSS → Ming，尤其需要 RGBA 与 2K 时），但<b>没有改变编辑场景的排序</b>（Fibo / Qwen / Klein 仍前三）。六款模型的定位可以概括为：Klein 全能低价、Qwen 透明编辑、Fibo 合规精修、Krea 风格生态、MOSS 文字布局、<b>Ming 设计交付</b>。</p>
+
+<p class="src" style="margin-top:10px">来源：<a href="https://docs.comfy.org/tutorials/image/ming-image/ming-image-0-1-design" target="_blank" rel="noopener">ComfyUI 官方教程（RGBA / 2048² / PE）</a> · <a href="https://pirateface.co/inclusionAI/Ming-Image-0.2-Design" target="_blank" rel="noopener">模型卡推荐参数（12 步 / CFG 1.0 / BF16 / 80GiB）</a> · <a href="https://ultrathink.ai/news/inclusionai-ming-image-0-2-design-open-weight-aa-image" target="_blank" rel="noopener">AA Elo 1095 与对比口径</a> · <a href="https://m.ithome.com/html/1034198.htm" target="_blank" rel="noopener">IT之家（MIT / 设计定位 / 榜单）</a> · <a href="https://docs.sglang.io/cookbook/diffusion/inclusionAI/Ming-Image" target="_blank" rel="noopener">SGLang：单参考设计编辑与 Design-Layer</a></p>
+</div>

@@ -24,6 +24,7 @@ thead th.r, td.r { text-align:right; }
 .note { color:var(--mute); font-size:11.5px; margin-top:6px; }</style>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 </head>
 <body>
 <header>
@@ -88,7 +89,18 @@ thead th.r, td.r { text-align:right; }
   }
   function n(v) { return (v || 0).toLocaleString(); }
 
+  // 应用名单元格：图标 + 名称（图标异步加载，缺图用首字母占位）
+  function nameCell(cls, label) {
+    var td = el('td', cls);
+    PCIcons.add(td, label, label);
+    td.appendChild(document.createTextNode(label));
+    return td;
+  }
+
+  var LAST_INPUT = null;
+
   function renderInput(d) {
+    LAST_INPUT = d;
     if (!d || d.ok === false) {
       document.getElementById('meta').textContent = '读取失败：' + ((d && d.error) || '未知错误');
       return 'error';
@@ -173,11 +185,21 @@ thead th.r, td.r { text-align:right; }
       var denom = Math.max(cfg[3] || 0, 1);
       arr.forEach(function (x) {
         var tr = document.createElement('tr');
-        tr.appendChild(el('td', 'nm', x.name));
+        tr.appendChild(nameCell('nm', x.name));
         tr.appendChild(el('td', 'r', n(x[cfg[2]])));
         tr.appendChild(el('td', 'r', ((x[cfg[2]] / denom) * 100).toFixed(1) + '%'));
         tb.appendChild(tr);
       });
+    });
+
+    // 两个排行的应用图标（键位/组合键不是应用名，不取图标）
+    var procs = [];
+    (d.topKeys || []).forEach(function (x) { procs.push(x.name); });
+    (d.topClicks || []).forEach(function (x) { procs.push(x.name); });
+    PCIcons.load(procs, function () {
+      if (LAST_INPUT) {
+        try { renderInput(LAST_INPUT); } catch (e) { }
+      }
     });
 
     document.getElementById('movenote').textContent =

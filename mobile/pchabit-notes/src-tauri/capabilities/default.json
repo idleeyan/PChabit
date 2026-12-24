@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "便签主窗口所需的核心 IPC 权限",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

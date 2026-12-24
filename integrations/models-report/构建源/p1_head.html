@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生图/图像编辑模型深度对比 v5：FLUX 3 Klein · Qwen-Image 2.1 · Fibo 2.0 · Krea 2 · MOSS-Image（含本地资产盘点）</title>
+<style>
+:root{
+  --bg:#eef1f6; --card:#fff; --ink:#1a1f2c; --sub:#5a6274; --line:#e0e5ee;
+  --accent:#3b5bff; --accent-soft:#eef1ff;
+  --green:#0a8f5c; --green-soft:#e7f6ef; --red:#c62828; --red-soft:#fdecec;
+  --orange:#b26a00; --orange-soft:#fff3e0; --blue:#1d4ed8; --blue-soft:#eaf2ff;
+  --purple:#6d28d9; --purple-soft:#f3eeff;
+  --klein:#17604f; --qwen:#b5651d; --fibo:#3d6b8f; --krea:#8a5a44; --moss:#6b7d3f; --ideo:#c2335b; --ideo-l:#fdeef3;
+  --klein-l:#e6f4ef; --qwen-l:#fdf1e3; --fibo-l:#e9f1f7; --krea-l:#f7efe9; --moss-l:#f1f5e6;
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;padding:24px 16px 60px}
+.wrap{max-width:1320px;margin:0 auto}
+header{background:linear-gradient(135deg,#0b1020 0%,#182a63 42%,#3b5bff 100%);color:#fff;border-radius:var(--r);padding:36px 30px 28px;margin-bottom:22px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-70px;top:-70px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.07)}
+header::before{content:"";position:absolute;left:-40px;bottom:-90px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.05)}
+header h1{font-size:28px;font-weight:800;margin-bottom:8px;letter-spacing:.5px;position:relative}
+header p{color:#c8d2ff;font-size:14px;position:relative;max-width:900px}
+.badge{display:inline-block;background:rgba(255,255,255,.14);border-radius:20px;padding:3px 12px;font-size:12px;margin:8px 5px 0 0;position:relative}
+.badge.hot{background:rgba(255,214,102,.22);color:#ffe9a8;font-weight:700}
+h2{font-size:21px;margin:38px 0 14px;padding-left:12px;border-left:5px solid var(--accent);display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+h2 .no{background:var(--accent);color:#fff;border-radius:8px;padding:1px 10px;font-size:15px}
+h2 .sub{font-size:13px;font-weight:400;color:var(--sub)}
+h3{font-size:16px;margin:22px 0 10px;color:#25304a}
+h4{font-size:14px;color:var(--sub);font-weight:600}
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 2px 10px rgba(20,30,60,.07);padding:20px 18px;margin-bottom:16px}
+.tbl{overflow-x:auto;border-radius:10px;border:1px solid var(--line);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 11px;border:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f3fb;font-weight:600;white-space:nowrap}
+.col0{white-space:nowrap;font-weight:600;background:#f8fafd;width:118px}
+.hl{background:var(--accent-soft);font-weight:600}
+.hl-klein{background:var(--klein-l)}
+.hl-qwen{background:var(--qwen-l)}
+.hl-fibo{background:var(--fibo-l)}
+.hl-krea{background:var(--krea-l)}
+.hl-moss{background:var(--moss-l)}
+.hl-ideo{background:var(--ideo-l)}
+.ideo-cell{background:#fff7fa}
+.c-ideo{background:linear-gradient(135deg,#3d0f1f,#c2335b,#e86a8c)}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:700;line-height:1.7;white-space:nowrap}
+.t-best{background:var(--green-soft);color:var(--green)}
+.t-warn{background:var(--orange-soft);color:var(--orange)}
+.t-bad{background:var(--red-soft);color:var(--red)}
+.t-info{background:var(--blue-soft);color:var(--blue)}
+.t-gray{background:#f0f1f4;color:#6b7280}
+.t-new{background:var(--purple-soft);color:var(--purple)}
+.note{font-size:12.5px;color:var(--sub);background:#f8f9fd;border:1px dashed var(--line);padding:11px 14px;border-radius:8px;margin-top:12px}
+.note b{color:#25304a}
+.warn{font-size:12.5px;color:#8a5a00;background:#fffaf0;border:1px solid #f3e0b8;padding:11px 14px;border-radius:8px;margin:10px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(540px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.chart-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;box-shadow:0 2px 8px rgba(20,30,60,.05)}
+.chart-box h4{font-size:13px;color:var(--sub);padding:6px 8px 0;font-weight:600;line-height:1.5}
+.chart-box .csub{font-size:11.5px;color:#8a8f98;padding:2px 8px 4px}
+.csub-cell{font-size:11px;color:#8a8f98;margin-top:2px;line-height:1.45;font-weight:400}
+.chart{width:100%;height:300px}
+.chart.tall{height:420px}
+.chart.xtall{height:560px}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(410px,1fr));gap:16px}
+.model-card{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(20,30,60,.06);display:flex;flex-direction:column}
+.model-card .head{padding:14px 18px;color:#fff;position:relative}
+.model-card .head h3{font-size:17px;font-weight:700;color:#fff;margin:0}
+.model-card .head .meta{font-size:12px;opacity:.9;margin-top:3px}
+.model-card .body{padding:13px 18px 16px;font-size:13px;flex:1}
+.model-card dt{font-weight:700;color:var(--sub);font-size:11.5px;margin-top:10px;letter-spacing:.3px;text-transform:uppercase}
+.model-card dt:first-child{margin-top:0}
+.model-card dd{margin:2px 0 0}
+.model-card ul{margin:3px 0 0;padding-left:17px}
+.model-card li{margin:2.5px 0}
+.pros li{color:var(--green)} .cons li{color:var(--red)}
+.c-klein{background:linear-gradient(135deg,#0f2d25,#17604f,#1f8a6f)}
+.c-qwen{background:linear-gradient(135deg,#3a2410,#b5651d,#d98a3d)}
+.c-fibo{background:linear-gradient(135deg,#122c40,#3d6b8f,#5c8db5)}
+.c-krea{background:linear-gradient(135deg,#3a2118,#8a5a44,#b3815f)}
+.c-moss{background:linear-gradient(135deg,#2a3018,#6b7d3f,#93a85c)}
+.src{font-size:12.5px;color:var(--sub)}
+.src a{color:var(--accent);text-decoration:none;word-break:break-all}
+.src a:hover{text-decoration:underline}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:32px}
+.kbd{font-size:12px;padding:2px 8px;border-radius:6px;background:#f2f4f9;color:#3a4157;display:inline-block;margin:3px 3px 0 0}
+.kbd.hot{background:#fff3e0;color:#b26a00;font-weight:700}
+.score-cell{font-weight:800;font-size:14px}
+.score-sub{font-size:11px;color:var(--sub);font-weight:400}
+.rank-badge{display:inline-block;min-width:22px;text-align:center;background:#eef1f6;color:#5a6274;border-radius:6px;padding:0 6px;font-weight:700;font-size:11.5px;margin-right:5px}
+.rank-badge.top{background:#e7f6ef;color:#0a8f5c}
+.rank-badge.own{background:#eef1ff;color:#3b5bff}
+
+/* —— CSS 原生可视化组件 —— */
+.vs-bar{display:flex;align-items:center;gap:9px;margin:3px 0}
+.vs-bar .lbl{width:132px;font-size:12px;color:var(--sub);text-align:right;flex-shrink:0}
+.vs-bar .track{flex:1;background:#f0f2f7;border-radius:6px;height:17px;position:relative;overflow:hidden}
+.vs-bar .fill{height:100%;border-radius:6px;transition:width .3s}
+.vs-bar .val{width:118px;font-size:12px;font-weight:700;flex-shrink:0;color:#3a4157}
+.ci-wrap{position:relative;height:200px;margin:6px 0}
+.meter{display:flex;align-items:center;gap:10px;margin:7px 0}
+.meter .m-name{width:118px;font-size:12.5px;font-weight:600;flex-shrink:0}
+.meter .m-track{flex:1;height:11px;background:#f0f2f7;border-radius:6px;overflow:hidden}
+.meter .m-fill{height:100%;border-radius:6px}
+.meter .m-num{width:56px;text-align:right;font-size:12px;font-weight:700;color:#3a4157}
+.heat{display:grid;gap:3px;font-size:12px}
+.heat .hc{padding:7px 6px;border-radius:6px;text-align:center;font-weight:600;color:#1a1f2c}
+.heat .hh{padding:7px 6px;font-weight:700;background:#f0f3fb;border-radius:6px;font-size:11.5px;text-align:center}
+.heat .hr{padding:7px 8px;font-weight:600;background:#f8fafd;border-radius:6px;font-size:12px}
+.timeline{position:relative;padding-left:24px;margin-top:6px}
+.timeline::before{content:"";position:absolute;left:7px;top:4px;bottom:4px;width:2px;background:var(--line)}
+.tl-item{position:relative;margin-bottom:13px;font-size:13px}
+.tl-item::before{content:"";position:absolute;left:-21px;top:6px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--accent)}
+.tl-item.k::before{border-color:var(--klein)} .tl-item.q::before{border-color:var(--qwen)}
+.tl-item.f::before{border-color:var(--fibo)} .tl-item.r::before{border-color:var(--krea)}
+.tl-item.m::before{border-color:var(--moss)}
+.tl-item .tl-date{font-weight:800;font-size:12px;color:var(--accent);margin-right:8px}
+.matrix-grid{display:grid;gap:4px;overflow-x:auto}
+.mg-cell{padding:6px 5px;border-radius:6px;text-align:center;font-size:11.5px;font-weight:700}
+.kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.kv{background:#f8fafd;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.kv .k{font-size:11px;color:var(--sub);font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+.kv .v{font-size:17px;font-weight:800;margin-top:2px}
+.kv .s{font-size:11.5px;color:var(--sub)}
+.stat-strip{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{flex:1;min-width:150px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:9px;padding:11px 13px}
+.stat .sv{font-size:20px;font-weight:800;line-height:1.2}
+.stat .sl{font-size:11.5px;color:var(--sub);margin-top:2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--sub);margin:8px 0 2px}
+.legend span{display:flex;align-items:center;gap:5px}
+.pill{display:inline-block;background:#eef1f6;border-radius:6px;padding:2px 8px;font-size:11.5px;margin:2px 3px 0 0;color:#3a4157}
+.pill.g{background:var(--green-soft);color:var(--green)}
+.pill.r{background:var(--red-soft);color:var(--red)}
+.pill.o{background:var(--orange-soft);color:var(--orange)}
+.gauge-card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
+.gauge-card .g-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.gauge-card .g-body{height:150px}
+.gauge-card .g-note{font-size:11.5px;color:var(--sub);line-height:1.5}
+@media(max-width:780px){
+  header h1{font-size:19px}.grid2,.grid3,.model-grid{grid-template-columns:1fr}
+  .vs-bar .lbl{width:82px;font-size:11px}.vs-bar .val{width:88px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>生图 / 图像编辑模型深度对比 v5</h1>
+  <p>FLUX 3 Image Klein ｜ Qwen-Image 2.1 ｜ Fibo 2.0 ｜ Krea 2 ｜ MOSS-Image ｜ <b>Ming-Image 0.2</b> ｜ <b style="color:var(--ideo)">Ideogram 4.6 Dev</b> —— 七款模型同台；v5 补齐 Ming 的完整档案、能力矩阵与 AA 1095 评分，保留 v4 的本地资产盘点（51 个文件 / 239.64 GB），新增第 10 章社区与生态热度；<b>2026-12-17 增补 Ideogram 4.6 Dev（总表新增一列 + 第 8B 章）</b>。</p>
+  <div>
+    <span class="badge hot">本地资产扫描 2026-12-12</span>
+    <span class="badge">51 个本地文件 / 239.64 GB</span>
+    <span class="badge">榜单快照 2026-10-25（保留原口径）</span>
+    <span class="badge">Ming-Image 0.2 已并入第 8 章</span>
+    <span class="badge hot">社区热度已并入第 10 章</span>
+    <span class="badge hot">Ideogram 4.6 Dev 增补为第 8B 章 · 2026-12-17</span>
+    <span class="badge">22 个可视化组件</span>
+    <span class="badge">分数带查证等级</span>
+  </div>
+</header>
+
+<div class="card" style="border-left:5px solid var(--accent)">
+<h3 style="margin-top:0">本版（v5）相对 v4 的更新摘要</h3>
+<div class="stat-strip">
+  <div class="stat" style="border-left-color:var(--purple)"><div class="sv">6 <span style="font-size:12px;color:var(--sub)">款</span></div><div class="sl">新增 <b>Ming-Image-0.2-Design</b>：6B 设计向模型，MIT，2026-11-25 开源</div></div>
+  <div class="stat" style="border-left-color:var(--green)"><div class="sv">1095 <span style="font-size:12px;color:var(--sub)">Elo</span></div><div class="sl">AA-Image-T2I v2.1 <b>开放权重第 1</b>（11-25 初步，±12），较 0.1 代 +94</div></div>
+  <div class="stat" style="border-left-color:var(--blue)"><div class="sv">2048² / 12 步</div><div class="sl">RGBA 直出，CFG 1.0；官方验证 80GiB，本地 int8 后 DiT 5.75GB + 编码器 11.93GB</div></div>
+  <div class="stat" style="border-left-color:var(--orange)"><div class="sv">51 / 239.64 GB</div><div class="sl">v4 本地资产盘点保留；首选删除对象仍是 Fibo Edit Turbo bf16（15.32 GB）</div></div>
+  <div class="stat" style="border-left-color:var(--red)"><div class="sv">章节重排</div><div class="sl">7 选型 → 8 Ming 增补 → 9 本地资产 → 10 社区热度 → 11 数据来源，修复 v4 的 8/7 章序</div></div>
+</div>
+<p class="note" style="margin-top:4px"><b>合并说明：</b>第 1–7 章的官方规格与 AA 榜单（快照 2026-10-25）<b>原样保留</b>；Ming 的 1095 分来自 2026-11-25 的初步快照，与 10-25 的五款分数<b>不同期，不能直接相减</b>。v4 的本地扫描章节顺延为第 9 章，内容不变。</p>
+<p class="note" style="margin-top:8px;padding:10px 12px;border-left:4px solid var(--ideo);background:var(--ideo-l);border-radius:6px"><b>2026-12-17 增补（Ideogram 4.6 Dev）：</b>总表新增第 7 个模型列，并在第 8 章 Ming 之后插入 <b>第 8B 章</b>。该模型 2026-12-09 才开放权重，<b>无 AA 评分</b>；Rapidata 1818 分属于<b>托管版 4.6 Precise Edit</b>，官方明确 Dev 成绩不同；权重为非商用协议（年营收 &lt;100 万美元可商用）；官方量化门槛单卡 24GB，本机 2060S 8GB 不建议本地部署。首周热度为观察值，不参与第 10 章 2026-12-12 六款排名。</p>
+</div>
+
+<h2><span class="no">1</span> 核心参数总表（26 维）<span class="sub">含价格、榜单、硬件</span></h2>
+<div class="card">
+<p class="note"><b>参数量口径提醒：</b>各厂商公布的参数量通常仅含生成主干（DiT），未计入文本编码器与 VAE。下表同时列出「生成主干」与「含编码器总规模」，避免误以为 5.6B 模型比 12B 模型轻 2 倍。</p>
+<div class="tbl"><table>
+<thead><tr><th style="width:118px">维度</th><th class="hl hl-klein">FLUX 3 Klein</th><th class="hl-qwen">Qwen-Image 2.1</th><th class="hl-fibo">Fibo 2.0</th><th class="hl-krea">Krea 2</th><th class="hl-moss">MOSS-Image</th><th style="background:#fbf9ff">Ming Image 0.2</th><th class="hl-ideo">Ideogram 4.6 Dev <span class="tag t-new">12-17 增补</span></th></tr></thead>
+<tbody>
+<tr><td class="col0">开发者</td><td>Black Forest Labs（德/美）</td><td>阿里通义 Qwen</td><td>Bria（以色列）</td><td>Krea.ai</td><td>OpenMOSS（复旦/上交/模思智能）</td><td style="background:#fbf9ff">蚂蚁 inclusionAI（Ant Group）</td><td class="ideo-cell">Ideogram AI（北美）</td></tr>
+<tr><td class="col0">发布时间</td><td>2026-10-15</td><td>2026-09-20</td><td>2026-10-20（权重 10-18/19）</td><td>2026-06-22（v1.0）</td><td>2026-10-16</td><td style="background:#fbf9ff">2026-11-25（Design-Layer 0.2：2026-12-01）</td><td class="ideo-cell">2026-12-09（开放权重 Dev）；托管版 Ideogram 4.6 为 2026-11-19</td></tr>
+<tr><td class="col0">类型</td><td>文生图+指令编辑+多参考，统一 checkpoint</td><td>文生图+编辑+透明图，三合一单权重</td><td>文生图+编辑统一（Dev/Edit Turbo 双权重）</td><td>文生图扩散模型（<b>官方不带编辑</b>）</td><td>文生图 DiT（<b>非编辑模型</b>，Base/SFT）</td><td style="background:#fbf9ff">设计向文生图 + 单参考设计编辑，原生 RGBA</td><td class="ideo-cell">文生图 + 精确指令编辑统一 checkpoint，支持连续多轮局部修改与多参考图</td></tr>
+<tr><td class="col0">生成主干参数</td><td class="hl">5.6B（单流 DiT）</td><td>7B（32 层单流 DiT）</td><td>8B（44 块单流 DiT）</td><td>12B（HF 页标 13B）</td><td>约 5B（42 联合块单流 DiT）</td><td style="background:#fbf9ff">6B（30 层单流 DiT）</td><td class="ideo-cell"><b>9.3B</b> flow-matching transformer</td></tr>
+<tr><td class="col0">含编码器总规模</td><td class="hl">约 9.6B（+Qwen3-VL-4B）</td><td>约 15B（+Qwen3-VL-8B）</td><td>约 12B（+Qwen3-VL-4B）</td><td>约 16B（+Qwen3-VL-4B）</td><td>约 14B（+冻结 Qwen3.5-9B）</td><td style="background:#fbf9ff">约 17.9B（+Ling mini 2.0 11.67B）</td><td class="ideo-cell">主干 9.3B；下载包另含文本编码器、图像解码器与 2.9GB 本地 magic-prompt 改写模型（基于 Qwen3-VL-8B）</td></tr>
+<tr><td class="col0">架构</td><td>Flux3 Transformer 2D，flow-map sampling</td><td>Single-Stream DiT 32 层，混合粒度注意力+KV cache 复用</td><td>single-stream DiT 44 块，flow matching，5 块 cross-attn</td><td>MMDiT 28 块，GQA/QK 归一化/三轴 RoPE</td><td>5B 单流 DiT（Muon 训练）</td><td style="background:#fbf9ff">单流 DiT 30 层（Z-Image 风格）</td><td class="ideo-cell">Flow-matching transformer；12 步采样、无 classifier-free guidance</td></tr>
+<tr><td class="col0">文本编码器</td><td>Qwen3-VL-4B-Instruct + 9B 级 PUP 提示上采样器</td><td>Qwen3-VL-8B（可选 Qwen3.5-9B PE，默认关）</td><td>Qwen3-VL-4B（Perceiver 压 256–512 tokens）</td><td>Qwen3-VL-4B</td><td>冻结 Qwen3.5-9B（ComfyUI 为 W4A8 GPTQ）</td><td style="background:#fbf9ff">Ling mini 2.0 MoE 多模态 LLM（双 caption 流；W4A8）</td><td class="ideo-cell">随包文本编码器（完整规格未公开）；magic-prompt 本地改写基于 Qwen3-VL-8B，可用 <span class="kbd">--no-magic-prompt</span> 关闭</td></tr>
+<tr><td class="col0">VAE</td><td>FLUX 3 系</td><td class="hl">64 通道 RGBA VAE（16× 压缩）</td><td>FLUX.2 VAE</td><td>Qwen-Image VAE（f8）</td><td>冻结 FLUX.2 VAE（small）</td><td style="background:#fbf9ff">Ming Image VAE（0.13B，bf16，RGBA）</td><td class="ideo-cell">随权重分发的图像解码器</td></tr>
+<tr><td class="col0">分辨率</td><td class="hl">768px→原生 4K（约 16MP），15 种宽高比</td><td>原生 2K（2048²~2752×1536）</td><td>1MP/4MP 两档</td><td>RAW 1K 原生；Turbo 1K–2K</td><td>训练 1–2MP，外推约 0.25–4MP</td><td style="background:#fbf9ff">2048×2048 默认；2K 档；1024² 更快</td><td class="ideo-cell">最高 4096×4096（约 16MP），宽高比最高 6:1</td></tr>
+<tr><td class="col0">参考图数量</td><td class="hl">最多 10 张（&gt;4 张一致性下降）</td><td>最多 10 张（ComfyUI 16 槽）</td><td>最多 4 张</td><td>官方 1–2 张风格参考</td><td>不支持（R2I 为后续工作）</td><td style="background:#fbf9ff">单张参考（设计编辑）</td><td class="ideo-cell">支持多张参考图，参考 token 总计最多 20,480</td></tr>
+<tr><td class="col0">推理步数</td><td>Distilled 16 步/CFG 1；Base 50 步/CFG 3.5</td><td>官方 40 步；ComfyUI 25 步/CFG 1；Turbo 8 步</td><td>Dev 50 步/CFG 5.0；Edit Turbo 4 步</td><td>RAW 52 步/CFG 3.5；Turbo 8 步</td><td>官方 50 步/CFG 3；ComfyUI 25 步/CFG 2.5</td><td style="background:#fbf9ff">12 步 / CFG 1.0</td><td class="ideo-cell">12 步 / 无 CFG</td></tr>
+<tr><td class="col0">权重体积（BF16）</td><td class="hl">11.2GB（FP8 5.6GB / NVFP4 5.3GB）</td><td>约 16GB（int8_convrot 7.26GB）</td><td>16.25GB（全套约 25.5GB）</td><td>约 24GB（int8 约 12GB）</td><td>约 10.2GB（int8 约 5.4GB）</td><td style="background:#fbf9ff">约 12.3GB；本地 int8 5.75GB + 编码器 11.93GB</td><td class="ideo-cell">整包 BF16 <b>38GB</b> / FP8 21GB / NF4 14GB（均含编码器、解码器与 magic-prompt）</td></tr>
+<tr><td class="col0">本地显存门槛</td><td class="hl">官方 INT8 低至 8GB 可运行（5.6GB 权重）</td><td>社区 GGUF Q4_K_M 约 4.2–4.5GB，6–8GB 可试</td><td>第三方估 12GB（INT8 勉强）/16GB 舒适</td><td>16GB 充裕，8GB 以下可推理（INT8 ConvRot）</td><td>int8 DiT 5.4GB + W4A8 编码器 7.3GB，8GB 可以</td><td style="background:#fbf9ff">官方验证 80GiB；社区 int8 约 16GB</td><td class="ideo-cell"><span class="t-bad tag">官方：FP8/NF4 单张 24GB</span> NF4 需 N/A 卡；本机 2060S 8GB 不达标，32GB 内存可尝试层卸载但无实用速度；社区 MLX 可在 Apple 统一内存设备运行</td></tr>
+<tr><td class="col0">官方速度</td><td class="hl">5090 ≈4s/1MP；4070 &lt;9s；5070 由 71s→&lt;8s</td><td>5090 约 6 s/it @12MP；1660Ti 6GB 1024² 25 步约 6.5 分钟</td><td>Dev 编辑约 1 分钟、Turbo 4 步数秒（第三方估）</td><td>本地未查到；SGLang 0.64 req/s（并发 20）</td><td>官方未公布</td><td style="background:#fbf9ff">未公布（80GiB 验证配置）</td><td class="ideo-cell">未公布（仅知 12 步出图）</td></tr>
+<tr><td class="col0">API 延迟（1MP）</td><td class="hl">4.54s 文生图 / 7.18s 编辑（端到端含排队）</td><td>无官方 API</td><td>未公布</td><td>Medium 档计时；Large 档 T2I 31.1s</td><td>无官方 API</td><td style="background:#fbf9ff">无公开 API</td><td class="ideo-cell">托管版 ideogram.ai 提供服务；开放权重无官方自建 API 延迟数据</td></tr>
+<tr><td class="col0">API 价格 <span class="tag t-new">新增</span></td><td class="hl"><b>$9.0</b> / 1K 图（4K 档 $36）</td><td>无 API（Pro 版 $35.3 / Turbo 版 $16.0）</td><td>$32.0 / 1K 图</td><td>Large $60.0 / Medium $30.0 / Medium Turbo $15.0</td><td>无官方 API</td><td style="background:#fbf9ff">无官方 API（MIT 权重自托管）</td><td class="ideo-cell">托管 API 按 Ideogram 官方定价；把模型封装成 API / 托管服务需另行取得商业许可</td></tr>
+<tr><td class="col0">AA 文生图 Elo <span class="tag t-new">新增</span></td><td class="hl"><span class="score-cell">1043</span>±12<span class="score-sub">（开放权重第 1，总榜第 21，5184 样本）</span></td><td><span class="score-cell">1042</span>±12<span class="score-sub">（开放权重第 2，5712 样本）</span></td><td><span class="score-cell">1039</span>±12<span class="score-sub">（开放权重第 3，5113 样本）</span></td><td><span class="score-cell">1034</span>±9<span class="score-sub">（Large，14513 样本）</span></td><td><span class="tag t-bad">未上榜</span></td><td style="background:#fbf9ff"><span class="score-cell">1095</span>±12<span class="score-sub">（开放权重第 1，总榜约第 24；11-25 初步）</span></td><td class="ideo-cell"><span class="t-gray tag">AA 暂无快照</span> 开放版发布仅数日，未取得 AA-Image-T2I 评分</td></tr>
+<tr><td class="col0">AA 编辑 Elo <span class="tag t-new">新增</span></td><td><span class="score-cell">1072</span>±14<span class="score-sub">（第 26 名）</span></td><td><span class="score-cell">1081</span>±13<span class="score-sub">（第 23 名）</span></td><td class="hl"><span class="score-cell">1088</span>±14<span class="score-sub">（第 22 名，五款最前）</span></td><td><span class="tag t-bad">无编辑能力</span></td><td><span class="tag t-bad">非编辑模型</span></td><td style="background:#fbf9ff"><span class="t-gray tag">未收录</span><span class="score-sub">设计编辑≠通用编辑</span></td><td class="ideo-cell">无 AA 编辑分。Rapidata 多步编辑榜（2026-12-08）<b>托管版 4.6 Precise Edit 1818 列第一</b>（4.5=1799、Seedream 5.5=1729）；官方明确 Dev 不含托管侧增强系统，成绩会不同，不能把 1818 记到开放权重头上</td></tr>
+<tr><td class="col0">许可证</td><td>FLUX Kommunity v1.0（个人与年营收&lt;500 万美元企业免费商用）</td><td><span class="t-warn tag">Qwen Research License（仅非商用）</span></td><td><span class="t-warn tag">CC BY-NC 4.0（商用需签约）</span></td><td><span class="t-warn tag">Community License（年营收&lt;100 万美元）</span></td><td class="hl"><span class="t-best tag">Apache 2.0（完全可商用）</span></td><td style="background:#fbf9ff"><span class="t-best tag">MIT（完全可商用）</span></td><td class="ideo-cell">代码 <span class="t-best tag">Apache-2.0</span>；权重为 Ideogram 4.6 Non-Commercial Agreement：年营收（含关联方 / 客户 / 雇主）&lt;100 万美元可商用，API 与托管服务需另签</td></tr>
+<tr><td class="col0">训练数据</td><td>未公开（FLUX 3 家族图像+视频+音频联合学习）</td><td>未公开</td><td class="hl">100M+ 图，100% 授权数据（Getty 合作），输出带 C2PA</td><td>从零训练、剔除 AI 生成图</td><td>约 30 亿图，剔除 AI 生成图；版权未公开</td><td style="background:#fbf9ff">未公开</td><td class="ideo-cell">未公开；推理包含 Hive 安全筛查</td></tr>
+<tr><td class="col0">量化版本</td><td>BF16/FP8r/NVFP4/INT8 ConvRot</td><td>int8_convrot/bf16 + 社区 GGUF Q4~Q8</td><td>bf16（16.25GB）/INT8 ConvRot</td><td>int8/fp8_scaled/mxfp8/nvfp4 + 社区 GGUF</td><td>int8_convrot/bf16 + 社区 GGUF/FP8</td><td style="background:#fbf9ff">int8_convrot（本地）+ 社区 GGUF</td><td class="ideo-cell">官方 BF16 / FP8 / NF4；Diffusers 仅能加载 BF16；社区 MLX 与 ComfyUI 移植已出现</td></tr>
+<tr><td class="col0">LoRA / 微调</td><td>官方支持 Base 训练（AI Toolkit，rank32）+ NVIDIA NeMo AutoModel</td><td>社区 Lightning 蒸馏/纹理修复 LoRA</td><td>Dev 为 LoRA 基座；成品 LoRA 预告中</td><td class="hl">主推 RAW 训 LoRA → Turbo 推理，已发布 9 款风格 LoRA</td><td>diffsynth 支持，6/8GB 训练教程</td><td style="background:#fbf9ff">生态刚起步（未查到官方训练脚本）</td><td class="ideo-cell">支持 LoRA 微调，官方仓库提供自有产品 / 风格训练示例</td></tr>
+<tr><td class="col0">ComfyUI</td><td>原生支持 0.41.0+，首日 4 模板</td><td>原生节点+5 模板+KV cache 节点</td><td>PR #17240（2026-10-21 合并，需开发版）</td><td>v0.26.0+ 原生节点</td><td><span class="t-warn tag">插件可用（官方整合进行中）</span></td><td style="background:#fbf9ff">原生模板（T2I RGBA；PE 可选 Qwen3.8-27B）</td><td class="ideo-cell">官方将 ComfyUI 列为分发与工作流渠道，社区移植节点已上线（具体最低版本未核实）</td></tr>
+<tr><td class="col0">推理框架</td><td class="hl">ComfyUI / Diffusers / TensorRT-LLM / SGLang Diffusion / vLLM-Omni</td><td>ComfyUI / Diffusers</td><td>ComfyUI / Diffusers / Bria 平台</td><td>ComfyUI / Diffusers / SGLang</td><td>ComfyUI 插件 / diffsynth</td><td style="background:#fbf9ff">ComfyUI / SGLang（官方 cookbook）</td><td class="ideo-cell">官方仓库（PyTorch）/ Diffusers（BF16）/ ComfyUI / 社区 MLX</td></tr>
+<tr><td class="col0">独立榜单覆盖</td><td><span class="t-info tag">已进入 AA 双榜（10 月下旬）</span></td><td><span class="t-best tag">AA 双榜 + Arena 双榜</span></td><td><span class="t-info tag">已进 AA 双榜</span></td><td><span class="t-info tag">仅 AA 文生图榜</span></td><td><span class="t-bad tag">无（仅论文自评）</span></td><td style="background:#fbf9ff"><span class="t-info tag">AA 文生图榜（11-25 初步）</span><span class="t-bad tag">编辑榜未收录</span></td><td class="ideo-cell"><span class="t-info tag">Rapidata 多步编辑榜（托管版）</span><span class="t-gray tag">AA 未收录</span></td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px"><b>新增加粗项说明：</b>「AA 文生图 / 编辑 Elo」「API 价格」「API 延迟」「推理框架」「训练数据」为 v3 新增维度；Elo 数据来自 Artificial Analysis 公开榜单 <b>AA-Image-T2I v2.1 / AA-Image-Editing v2.1</b>，抓取时间 2026-10-25，括号内为 ±95% 置信区间与样本量。Krea 2 与 MOSS-Image 因能力定位不同（前者无编辑、后者非编辑模型），在编辑榜无收录属预期结果。<b>Ming-Image 0.2 为 v5 增补列</b>：1095 分来自 2026-11-25 初步快照，与表中其余五款的 10-25 快照不同期；其编辑能力为「单参考设计编辑」，不参与通用编辑榜比较。</p>
+</div>

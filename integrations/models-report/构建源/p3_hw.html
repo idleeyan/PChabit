@@ -1,0 +1,79 @@
+<h2><span class="no">4</span> 硬件与速度实测<span class="sub">v3 新增章节</span></h2>
+<div class="card">
+<p class="note"><b>数据来源与口径：</b>GPU 秒数来自 Black Forest Labs 官方博客与 NVIDIA 实测（16 步蒸馏 / 50 步 Base，1024×1024，每配置取最快框架），以及 ComfyUI 官方博客的消费卡加速实测。API 延迟来自 BFL 官方（端到端含排队）。<b>不同厂商的「秒数」口径不同</b>（是否含排队、是否含提示上采样、分辨率是否一致），本页仅在标注口径内可比。</p>
+
+<div class="stat-strip">
+  <div class="stat" style="border-left-color:var(--klein)"><div class="sv">4.3× – 9.3×</div><div class="sl">Klein 用 INT8 + 蒸馏后相对 BF16 50 步的加速比（消费卡上收益最大）</div></div>
+  <div class="stat" style="border-left-color:var(--green)"><div class="sv">0.55 s</div><div class="sl">GB300 上 1024² 文生图（16 步蒸馏档，官方/NVIDIA 实测）</div></div>
+  <div class="stat" style="border-left-color:var(--orange)"><div class="sv">8 GB</div><div class="sl">Klein 官方宣布的 INT8 最低显存门槛（5.6GB 权重），五款中最低</div></div>
+  <div class="stat" style="border-left-color:var(--red)"><div class="sv">78 s → 9 s</div><div class="sl">RTX 4070 上的实际变化：BF16 50 步 → INT8 蒸馏 16 步</div></div>
+</div>
+
+<h3>4.1　GPU 生成时间实测（Klein，1024×1024）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:180px">GPU</th><th style="width:150px">16 步蒸馏（INT8）</th><th style="width:150px">50 步 Base（BF16）</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>NVIDIA GB300</td><td class="hl"><b>0.55 s</b></td><td>1.7 s</td><td>数据中心旗舰；单图延迟下限</td></tr>
+<tr><td>DGX Station</td><td>未单独公布</td><td>1.7 s</td><td>与 GB300 同档</td></tr>
+<tr><td>RTX 5090</td><td class="hl"><b>≈4 s / 1MP</b></td><td>—</td><td>官方表述「约 4 秒一张 1MP」</td></tr>
+<tr><td>RTX 5070</td><td><b>&lt; 8 s</b></td><td>71 s</td><td>ComfyUI 官方实测（加速 8.9×）</td></tr>
+<tr><td>RTX 4070</td><td><b>8.9 s</b></td><td>78 s</td><td>ComfyUI 官方实测（加速 8.8×）</td></tr>
+<tr><td>DGX Spark</td><td>未单独公布</td><td>43.8 s</td><td>小型一体机</td></tr>
+<tr><td>RTX 2060S 8GB</td><td><span class="t-gray tag">未查到</span></td><td><span class="t-gray tag">未查到</span></td><td>官方口径未覆盖该卡；8GB 实测数据仍缺</td></tr>
+</tbody></table></div>
+<p class="note">官方另提供 API 端到端延迟：<b>文生图 4.54 s / 图像编辑 7.18 s（1MP，含排队与提示上采样）</b>；对照组 Krea 2 Large 档文生图实测 <b>31.1 s</b>（BFL 客户端计时，含轮询与网络）。这说明「同代同尺寸」下 Klein 的延迟优势并非来自更快的卡，而是更小的模型 + 蒸馏。</p>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 4-1　GPU 生成时间（对数轴，越左越快）</h4>
+<div class="csub">橙色 = 16 步蒸馏 + INT8；灰色 = 50 步 Base + BF16</div>
+<div id="ch-gpu-time" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 4-2　推理步数对比（质量档 vs 加速档）</h4>
+<div class="csub">步数越少越快：Klein 16 步、Fibo Turbo 4 步、Krea/Qwen 蒸馏 8 步；质量档 40–52 步</div>
+<div id="ch-accel" class="chart tall"></div></div>
+</div>
+</div>
+
+<h3>4.2　显存门槛阶梯（本地部署的现实门槛）</h3>
+<div class="card">
+<div class="meter"><span class="m-name">FLUX 3 Klein</span><div class="m-track"><div class="m-fill" style="width:18%;background:var(--klein)"></div></div><span class="m-num">8 GB</span></div>
+<div class="meter"><span class="m-name">MOSS-Image</span><div class="m-track"><div class="m-fill" style="width:20%;background:var(--moss)"></div></div><span class="m-num">8 GB*</span></div>
+<div class="meter"><span class="m-name">Qwen-Image 2.1</span><div class="m-track"><div class="m-fill" style="width:17%;background:var(--qwen)"></div></div><span class="m-num">6–8 GB</span></div>
+<div class="meter"><span class="m-name">Krea 2</span><div class="m-track"><div class="m-fill" style="width:32%;background:var(--krea)"></div></div><span class="m-num">8–16 GB</span></div>
+<div class="meter"><span class="m-name">Fibo 2.0</span><div class="m-track"><div class="m-fill" style="width:52%;background:var(--fibo)"></div></div><span class="m-num">12–16 GB</span></div>
+<p class="note">* MOSS-Image 的 8GB 需 int8 DiT（约 5.4GB）+ W4A8 文本编码器（约 7.3GB）<b>重度 offload 换来</b>，12GB 才是舒适区；Qwen 的 6–8GB 依赖社区 GGUF Q4_K_M（4.2–4.5GB）。Fibo 无任何来源确认 8GB 可跑。<b>结论：只有 Klein 的 8GB 是官方口径（INT8 ConvRot），其余均为社区估算。</b>Ming 的官方验证配置为 <b>80GiB</b>，本地 int8 量化（DiT 5.75GB + 编码器 11.93GB）后约 16GB 可运行，属于“编码器瓶颈”型。</p>
+
+<div class="tbl" style="margin-top:14px"><table>
+<thead><tr><th style="width:150px">模型</th><th>BF16 权重</th><th>常用低比特档</th><th>社区 GGUF / 第三方</th><th>8GB 卡可行性</th></tr></thead>
+<tbody>
+<tr><td class="col0">FLUX 3 Klein</td><td>11.2 GB（主干）</td><td>FP8 5.6 GB / NVFP4 5.3 GB / INT8 ConvRot</td><td>官方无 GGUF</td><td><span class="t-best tag">官方支持</span>（但需关 PUP）</td></tr>
+<tr><td class="col0">Qwen-Image 2.1</td><td>约 16 GB</td><td>int8_convrot 7.26 GB</td><td>Q8_0 7.6–7.9 GB / Q4_K_M 4.2–4.5 GB</td><td><span class="t-best tag">可行</span>（Q4_K_M，慢）</td></tr>
+<tr><td class="col0">Fibo 2.0</td><td>16.25 GB（全套 25.5 GB）</td><td>INT8 ConvRot（体积减半）</td><td>无官方 GGUF</td><td><span class="t-bad tag">不建议</span></td></tr>
+<tr><td class="col0">Krea 2</td><td>约 24 GB</td><td>int8 / mxfp8 / fp8_scaled / nvfp4</td><td>社区 GGUF、DFloat11</td><td><span class="t-warn tag">勉强</span>（仅文生图）</td></tr>
+<tr><td class="col0">MOSS-Image</td><td>10.2 GB（DiT）</td><td>int8 5.4 GB + W4A8 编码器 7.3 GB</td><td>社区 GGUF / FP8（unsloth）</td><td><span class="t-warn tag">重度 offload</span></td></tr>
+<tr style="background:#fbf9ff"><td class="col0">Ming-Image 0.2</td><td>约 12.3 GB（DiT）</td><td>int8 DiT 5.75 GB + W4A8 编码器 11.93 GB</td><td>社区 GGUF（进行中）</td><td><span class="t-warn tag">16GB 左右</span>（官方 80GiB）</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+<div class="chart-box"><h4>图 4-3　权重体积 × 8GB 门槛线（GB）</h4>
+<div class="csub">堆叠显示 BF16 与常用低比特档体积；红线为 8GB 消费卡上限</div>
+<div id="ch-vram" class="chart tall"></div></div>
+<div class="chart-box"><h4>图 4-4　量化档位覆盖数（可选项越多 = 生态越成熟）</h4>
+<div class="csub">官方 + 社区可用量化格式数量统计</div>
+<div id="ch-quant" class="chart tall"></div></div>
+</div>
+
+<h3>4.3　推理框架与生态支持矩阵</h3>
+<div class="card">
+<div class="tbl"><table>
+<thead><tr><th style="width:160px">项目</th><th class="hl-klein">FLUX 3 Klein</th><th class="hl-qwen">Qwen-Image 2.1</th><th class="hl-fibo">Fibo 2.0</th><th class="hl-krea">Krea 2</th><th class="hl-moss">MOSS-Image</th></tr></thead>
+<tbody>
+<tr><td class="col0">ComfyUI</td><td>0.41.0+ 原生，4 模板</td><td>原生节点 + 5 模板</td><td>PR #17240（开发版）</td><td>v0.26.0+ 原生</td><td>插件（需 0.42.0+）</td></tr>
+<tr><td class="col0">Diffusers</td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-best tag">✓</span></td><td><span class="t-warn tag">diffsynth</span></td></tr>
+<tr><td class="col0">高性能推理栈</td><td class="hl">TensorRT-LLM / SGLang Diffusion / vLLM-Omni</td><td>—</td><td>—</td><td>SGLang（0.64 req/s）</td><td>—</td></tr>
+<tr><td class="col0">LoRA 训练</td><td>AI Toolkit（rank32）+ NeMo AutoModel</td><td>社区 Lightning / texture_fix</td><td>Dev 为基座（成品预告）</td><td>RAW 训练 + 9 款官方 LoRA</td><td>diffsynth（6/8GB 教程）</td></tr>
+<tr><td class="col0">上线首日支持</td><td class="hl">ComfyUI / Diffusers / TRT-LLM 同日</td><td>ComfyUI 同日</td><td>3 天后（PR）</td><td>ComfyUI v0.26.0</td><td>插件形态</td></tr>
+</tbody></table></div>
+<div class="chart-box" style="margin-top:14px"><h4>图 4-5　生态成熟度雷达（0–10，基于模板数 / 量化档 / 框架数 / LoRA / 文档）</h4>
+<div id="ch-eco" class="chart tall"></div></div>
+</div>

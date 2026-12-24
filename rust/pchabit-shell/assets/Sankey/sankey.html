@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="tokens.css" />
     <meta charset="utf-8">
     <script src="echarts.min.js"></script>
+    <script src="appicon.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
@@ -89,6 +90,7 @@
         } catch (e) { return fb; }
     }
         var chart = null;
+        var LAST_SANKEY = null;
         
         var categoryColors = {
             '开发': '#512BD4',
@@ -136,6 +138,7 @@
                 }
                 
                 hideEmpty();
+                LAST_SANKEY = data;
                 
                 if (chart) {
                     chart.dispose();
@@ -157,8 +160,30 @@
                         size = 15 + (n.value / maxValue) * 45;
                     }
                     var color = getCategoryColor(n.category);
+                    // 节点名称前带 exe 图标：ECharts 富文本用背景图实现，取不到就退回纯文字
+                    var icon = window.PCIcons ? PCIcons.get(n.name) : null;
+                    var label = {
+                        show: true,
+                        fontSize: 11,
+                        fontWeight: 'bold',
+                        color: cssVar('--text', '#e8e0d0')
+                    };
+                    if (icon) {
+                        label.formatter = '{ic|}' + n.name;
+                        label.rich = {
+                            ic: {
+                                width: 13,
+                                height: 13,
+                                verticalAlign: 'middle',
+                                backgroundColor: { image: icon }
+                            }
+                        };
+                    }
                     nodes.push({
                         name: n.name,
+                        // 必须显式带 value：ECharts 不会从外部数据回填，
+                        // 缺了它 tooltip 里的 params.data.value 永远是 undefined → 显示 0 分钟。
+                        value: n.value,
                         symbolSize: size,
                         category: n.category || '其他',
                         itemStyle: {
@@ -168,12 +193,7 @@
                             shadowBlur: 10,
                             shadowColor: 'rgba(0, 0, 0, 0.2)'
                         },
-                        label: {
-                            show: true,
-                            fontSize: 11,
-                            fontWeight: 'bold',
-                            color: cssVar('--text', '#e8e0d0')
-                        }
+                        label: label
                     });
                 }
                 
@@ -230,7 +250,11 @@
                         formatter: function(params) {
                             if (params.dataType === 'node') {
                                 var mins = params.data.value || 0;
-                                return '<div style="padding: 4px 8px;"><strong style="font-size: 14px;">' + params.name + '</strong><br/><span style="color:' + cssVar('--mute', '#8d8272') + ';">使用时长: ' + mins + ' 分钟</span></div>';
+                                var tipIcon = window.PCIcons ? PCIcons.get(params.name) : null;
+                                var tipImg = tipIcon
+                                    ? '<img src="' + tipIcon + '" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px;" />'
+                                    : '';
+                                return '<div style="padding: 4px 8px;"><strong style="font-size: 14px;">' + tipImg + params.name + '</strong><br/><span style="color:' + cssVar('--mute', '#8d8272') + ';">使用时长: ' + mins + ' 分钟</span></div>';
                             } else {
                                 return '<div style="padding: 4px 8px;"><strong>' + params.data.source + ' → ' + params.data.target + '</strong><br/><span style="color:' + cssVar('--mute', '#8d8272') + ';">切换次数: ' + params.data.value + ' 次</span></div>';
                             }
@@ -290,6 +314,20 @@
                 });
                 
                 if (data.summary) setMeta(data.summary);
+                // 图标异步取；取到后用同一份数据重画一次（第二次全部命中缓存，不会再回调）
+                var names = [];
+                for (var q = 0; q < data.nodes.length; q++) {
+                    if (data.nodes[q].name && data.nodes[q].name !== '其他应用') {
+                        names.push(data.nodes[q].name);
+                    }
+                }
+                if (window.PCIcons) {
+                    PCIcons.load(names, function () {
+                        if (LAST_SANKEY) {
+                            try { renderSankey(LAST_SANKEY); } catch (e) { }
+                        }
+                    });
+                }
                 return 'success: ' + nodes.length + ' nodes, ' + links.length + ' links';
             } catch (e) {
                 return 'error: ' + e.message;

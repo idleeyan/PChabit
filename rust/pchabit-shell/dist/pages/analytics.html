@@ -56,6 +56,7 @@ li:last-child { border-bottom:0; }
 </style>
 <script src="theme-boot.js"></script>
 <link rel="stylesheet" href="theme.css" />
+<script src="appicon.js"></script>
 </head>
 <body>
 <div id="wrap">
@@ -193,7 +194,10 @@ li:last-child { border-bottom:0; }
     }
   }
 
+  var LAST_ANA = null;
+
   function render(data) {
+    LAST_ANA = data;
     if (!data) return 'error: no data';
 
     var period = data.period || {};
@@ -267,11 +271,20 @@ li:last-child { border-bottom:0; }
     changes.forEach(function (c) {
       var li = el('li');
       var line = el('div', 'line');
-      line.appendChild(el('span', null, c.name));
+      var nm = el('span', 'nm');
+      PCIcons.add(nm, c.name, c.name);
+      nm.appendChild(document.createTextNode(c.name));
+      line.appendChild(nm);
       line.appendChild(el('span', dirClass(c.direction), c.deltaText));
       li.appendChild(line);
       li.appendChild(el('div', 'muted', fmtMins(c.previousMinutes) + ' → ' + fmtMins(c.currentMinutes)));
       ch.appendChild(li);
+    });
+
+    PCIcons.load(changes.map(function (c) { return c.name; }), function () {
+      if (LAST_ANA) {
+        try { render(LAST_ANA); } catch (e) { }
+      }
     });
 
     // 洞察

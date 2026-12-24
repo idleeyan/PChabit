@@ -1,0 +1,99 @@
+<h2><span class="no">7</span> 差距可视化与选型建议</h2>
+<div class="grid2">
+<div class="card">
+<h4 style="font-size:15px;margin-bottom:10px">本地部署门槛（8GB 显卡视角，越小越省）</h4>
+<div class="vs-bar"><span class="lbl">FLUX 3 Klein</span><div class="track"><div class="fill" style="width:18%;background:var(--klein)"></div></div><span class="val">8GB 官方口径</span></div>
+<div class="vs-bar"><span class="lbl">Qwen-Image 2.1</span><div class="track"><div class="fill" style="width:19%;background:var(--qwen)"></div></div><span class="val">6–8GB GGUF</span></div>
+<div class="vs-bar"><span class="lbl">MOSS-Image</span><div class="track"><div class="fill" style="width:22%;background:var(--moss)"></div></div><span class="val">8GB 重度 offload</span></div>
+<div class="vs-bar"><span class="lbl">Krea 2</span><div class="track"><div class="fill" style="width:38%;background:var(--krea)"></div></div><span class="val">8–16GB</span></div>
+<div class="vs-bar"><span class="lbl">Fibo 2.0</span><div class="track"><div class="fill" style="width:58%;background:var(--fibo)"></div></div><span class="val">12GB 勉强</span></div>
+<p class="note" style="margin-top:8px">排序：<b>Klein（唯一官方 8GB 口径）</b> → Qwen（GGUF 6–8GB，慢但可用）→ MOSS（8GB 需重度 offload）→ Krea（16GB 舒适）→ Fibo（12GB 起步）。</p>
+</div>
+<div class="card">
+<h4 style="font-size:15px;margin-bottom:10px">图片编辑能力梯队（AA 编辑 Elo）</h4>
+<div class="vs-bar"><span class="lbl">Fibo 2.0</span><div class="track"><div class="fill" style="width:96%;background:var(--fibo)"></div></div><span class="val">1088 · 第 22</span></div>
+<div class="vs-bar"><span class="lbl">Qwen-Image 2.1</span><div class="track"><div class="fill" style="width:93%;background:var(--qwen)"></div></div><span class="val">1081 · 第 23</span></div>
+<div class="vs-bar"><span class="lbl">FLUX 3 Klein</span><div class="track"><div class="fill" style="width:86%;background:var(--klein)"></div></div><span class="val">1072 · 第 26</span></div>
+<div class="vs-bar"><span class="lbl">Krea 2</span><div class="track"><div class="fill" style="width:8%;background:var(--krea)"></div></div><span class="val">无编辑（未上榜）</span></div>
+<div class="vs-bar"><span class="lbl">MOSS-Image</span><div class="track"><div class="fill" style="width:2%;background:var(--moss)"></div></div><span class="val">非编辑模型</span></div>
+<p class="note" style="margin-top:8px">编辑三强：Fibo（1088）&gt; Qwen（1081）&gt; Klein（1072）；Fibo 与 Klein 区间不重叠，<b>差距具备统计意义</b>；Fibo 与 Qwen 区间重叠，属同一水平带。榜单前 21 名全为闭源。</p>
+</div>
+<div class="card">
+<h4 style="font-size:15px;margin-bottom:10px">文字渲染能力</h4>
+<div class="vs-bar"><span class="lbl">MOSS-Image</span><div class="track"><div class="fill" style="width:97%;background:var(--moss)"></div></div><span class="val">96.3 LLTB</span></div>
+<div class="vs-bar"><span class="lbl">Krea 2</span><div class="track"><div class="fill" style="width:81%;background:var(--krea)"></div></div><span class="val">80% ImageBench</span></div>
+<div class="vs-bar"><span class="lbl">FLUX 3 Klein</span><div class="track"><div class="fill" style="width:58%;background:var(--klein)"></div></div><span class="val">支持写入+改字</span></div>
+<div class="vs-bar"><span class="lbl">Qwen-Image 2.1</span><div class="track"><div class="fill" style="width:45%;background:var(--qwen)"></div></div><span class="val">长标注易乱码</span></div>
+<div class="vs-bar"><span class="lbl">Fibo 2.0</span><div class="track"><div class="fill" style="width:35%;background:var(--fibo)"></div></div><span class="val">弱项</span></div>
+</div>
+<div class="card">
+<h4 style="font-size:15px;margin-bottom:10px">API 价格（$ / 1K 图，越低越省）<span class="tag t-new">v3 新增</span></h4>
+<div class="vs-bar"><span class="lbl">FLUX 3 Klein</span><div class="track"><div class="fill" style="width:3.3%;background:var(--klein)"></div></div><span class="val">$9.0</span></div>
+<div class="vs-bar"><span class="lbl">Qwen-Image 2.1</span><div class="track"><div class="fill" style="width:2%;background:var(--qwen)"></div></div><span class="val">无官方 API</span></div>
+<div class="vs-bar"><span class="lbl">Fibo 2.0</span><div class="track"><div class="fill" style="width:11.9%;background:var(--fibo)"></div></div><span class="val">$32.0</span></div>
+<div class="vs-bar"><span class="lbl">MOSS-Image</span><div class="track"><div class="fill" style="width:2%;background:var(--moss)"></div></div><span class="val">无官方 API</span></div>
+<div class="vs-bar"><span class="lbl">Krea 2 (Large)</span><div class="track"><div class="fill" style="width:22.2%;background:var(--krea)"></div></div><span class="val">$60.0</span></div>
+<p class="note" style="margin-top:8px">参考基线：Muse Image $10.0、FLUX.2 [dev] $12.0、Qwen-Image-2.1-Turbo $16.0、FLUX 3 Image $48.0、Nano Banana 2.1 $33.6、GPT Image 2.5 $210.7。<b>Klein 的 $9.0 是本期所有「第一梯队质量」模型中最低的价格。</b></p>
+</div>
+</div>
+
+<h3>7.1　场景选型表（v3 更新）</h3>
+<div class="tbl"><table>
+<thead><tr><th style="width:220px">你的需求</th><th style="width:150px">首选</th><th>理由（含 v3 新增数据）</th></tr></thead>
+<tbody>
+<tr><td>8GB 本地 + 高性价比 + 编辑一体</td><td class="hl hl-klein"><b>FLUX 3 Klein</b></td><td>唯一官方 8GB 口径（INT8）；AA 文生图开放权重第 1（1043）；API 仅 $9/1K；5090 约 4s/1MP；比 FLUX.2 [klein] 9B 少 38% 参数却多 +91 Elo</td></tr>
+<tr><td>编辑精度 / 多参考合成 / 透明素材</td><td class="hl-qwen"><b>Qwen-Image 2.1</b></td><td>AA 编辑 1081（开放权重第 2）；原生 RGBA 4 通道 VAE 免抠图；圈选/涂抹/mask 三件套；10 参考图；身份保持强项</td></tr>
+<tr><td>企业合规素材 + 参数化可控编辑</td><td class="hl-fibo"><b>Fibo 2.0</b></td><td>AA 编辑 1088（开放权重最前，与 Klein 区间不重叠）；100M+ 100% 授权训练图 + C2PA；VGL JSON 可版本化 diff；Turbo 4 步约 25× 提速</td></tr>
+<tr><td>风格化创作 / 品牌视觉</td><td class="hl-krea"><b>Krea 2</b></td><td>风格迁移 + 情绪板 + 四档创意参数；9 款官方 LoRA；LMArena 文字子榜 1127±6。<b>但要编辑请直接上 Krea 3（编辑榜 1151）</b></td></tr>
+<tr><td>海报 / 信息图 / UI 排版设计稿</td><td class="hl-moss"><b>MOSS-Image</b></td><td>LLTB 96.3（开源 SOTA）+ 7Bench mIoU 0.88；JSON Layout 精确落位；4096 token 长 prompt；Apache 2.0</td></tr>
+<tr><td>UI 稿 / 电商主图 / 透明设计稿（2K）</td><td class="hl"><b>Ming-Image 0.2</b></td><td>AA 开放权重 1095（11-25 初步）；2048² / 12 步；原生 RGBA 直出；<b>MIT 可商用</b>；文字渲染第一梯队</td></tr>
+<tr><td>必须可商用且预算敏感</td><td class="hl-moss"><b>MOSS-Image / FLUX 3 Klein</b></td><td>唯二免签约商用选项：MOSS 为 Apache 2.0 无门槛；Klein 为 Kommunity 许可（年营收 &lt;$5M 免费）。Fibo 需签约、Qwen 仅非商用、Krea 门槛 $1M</td></tr>
+<tr><td>API 批量出图、成本第一</td><td class="hl-klein"><b>FLUX 3 Klein</b></td><td>$9/1K 图（$0.009/张）；对比 Krea 2 Large $60、Fibo $32、Nano Banana 2.1 $33.6、GPT Image 2.5 $210.7 —— 成本差最高达 23 倍</td></tr>
+<tr><td>要冲击闭源顶尖质量（不介意付费）</td><td>GPT Image 2.5 / Nano Banana 2.1</td><td>AA 编辑 1199 / 1151、文生图 1222 / 1176，分别高出开放权重三强约 <b>110–180 Elo</b>；代价是 $210.7 / $33.6 每千张</td></tr>
+</tbody></table></div>
+
+<h3>7.2　决策矩阵（按权重自评，v3 新增）</h3>
+<div class="card">
+<p style="font-size:12.5px;color:var(--sub);margin-bottom:10px">打分口径：<b>编辑力</b>=AA 编辑 Elo 归一；<b>生成力</b>=AA 文生图 Elo 归一；<b>成本</b>=API 价格反归一（无 API 记 0）；<b>本地</b>=显存门槛反归一；<b>许可</b>=商用自由度；<b>生态</b>=模板/量化/框架综合；<b>文字</b>=文字渲染能力。满分 10。</p>
+<div class="tbl"><table>
+<thead><tr><th style="width:150px">模型</th><th>编辑力</th><th>生成力</th><th>成本</th><th>本地</th><th>许可</th><th>生态</th><th>文字</th><th style="width:90px">加权总分*</th></tr></thead>
+<tbody>
+<tr><td class="col0" style="color:var(--klein)">FLUX 3 Klein</td>
+<td><span class="pill">8.0</span></td><td><span class="pill">9.5</span></td><td><span class="pill g">10.0</span></td><td><span class="pill g">9.5</span></td><td><span class="pill o">7.5</span></td><td><span class="pill g">9.5</span></td><td><span class="pill">6.0</span></td><td class="score-cell" style="color:var(--green)">8.7</td></tr>
+<tr><td class="col0" style="color:var(--qwen)">Qwen-Image 2.1</td>
+<td><span class="pill">8.6</span></td><td><span class="pill">9.4</span></td><td><span class="pill r">0.0</span></td><td><span class="pill g">9.0</span></td><td><span class="pill r">2.0</span></td><td><span class="pill g">8.5</span></td><td><span class="pill">5.0</span></td><td class="score-cell">6.4</td></tr>
+<tr><td class="col0" style="color:var(--fibo)">Fibo 2.0</td>
+<td><span class="pill g">9.2</span></td><td><span class="pill">8.9</span></td><td><span class="pill o">5.5</span></td><td><span class="pill r">3.0</span></td><td><span class="pill r">2.5</span></td><td><span class="pill o">5.5</span></td><td><span class="pill r">3.5</span></td><td class="score-cell">6.3</td></tr>
+<tr><td class="col0" style="color:var(--krea)">Krea 2</td>
+<td><span class="pill r">1.0</span></td><td><span class="pill">8.0</span></td><td><span class="pill o">4.0</span></td><td><span class="pill o">6.0</span></td><td><span class="pill o">5.0</span></td><td><span class="pill g">9.0</span></td><td><span class="pill g">8.0</span></td><td class="score-cell">5.6</td></tr>
+<tr><td class="col0" style="color:var(--moss)">MOSS-Image</td>
+<td><span class="pill r">0.5</span></td><td><span class="pill o">5.5</span></td><td><span class="pill r">0.0</span></td><td><span class="pill o">6.5</span></td><td><span class="pill g">10.0</span></td><td><span class="pill o">6.5</span></td><td><span class="pill g">10.0</span></td><td class="score-cell">5.5</td></tr>
+<tr><td class="col0" style="color:var(--purple)">Ming-Image 0.2</td>
+<td><span class="pill r">2.0</span></td><td><span class="pill g">10.0</span></td><td><span class="pill r">0.0</span></td><td><span class="pill r">3.5</span></td><td><span class="pill g">10.0</span></td><td><span class="pill o">6.5</span></td><td><span class="pill g">10.0</span></td><td class="score-cell" style="color:var(--green)">5.0</td></tr>
+</tbody></table></div>
+<p class="note">* 加权总分按「编辑 30% + 生成 20% + 成本 15% + 本地 15% + 许可 10% + 生态 5% + 文字 5%」计算（图片编辑视角）。<b>换权重即换结论</b>：若把「许可」提到 30%，MOSS-Image 会跃居第一；若把「编辑力」提到 50%，Fibo 2.0 领先。这正说明——<b>没有全能冠军，只有场景冠军</b>。Ming 的编辑力仅 2.0（单参考设计编辑），但生成力 10、许可 10、文字 10，因此在“设计交付”权重下会反超。</p>
+</div>
+
+<h3>7.3　组合方案建议（v3 新增）</h3>
+<div class="grid3">
+<div class="card" style="border-left:4px solid var(--klein)">
+<h4 style="font-size:14px;color:var(--klein)">方案 A · 单人 8GB 显卡全能档</h4>
+<p style="font-size:13px;margin-top:6px"><b>Klein（主力编辑 + 生成）+ Qwen 2.1 GGUF Q4（透明图补位）</b></p>
+<p style="font-size:12.5px;color:var(--sub);margin-top:4px">总显存需求分时复用，同一张 8GB 卡可跑；Klein 负责 4K 出图与像素级编辑、Qwen 负责抠图与透明素材。API 侧走 Klein（$9/1K）兜底高并发。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--fibo)">
+<h4 style="font-size:14px;color:var(--fibo)">方案 B · 商用合规流水线</h4>
+<p style="font-size:13px;margin-top:6px"><b>Fibo 2.0（签约授权）+ MOSS-Image（Apache 2.0 排版）</b></p>
+<p style="font-size:12.5px;color:var(--sub);margin-top:4px">Fibo 提供 100% 授权训练数据 + C2PA 溯源 + 客户 indemnification，适合对外交付；MOSS 负责海报/信息图的精确文字排版，零授权成本。需要 16GB+ 显卡或走 Bria API。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--krea)">
+<h4 style="font-size:14px;color:var(--krea)">方案 C · 品牌视觉 + 编辑分离</h4>
+<p style="font-size:13px;margin-top:6px"><b>Krea 2（风格出图 + LoRA 定制）→ Klein 或 Qwen（后期编辑）</b></p>
+<p style="font-size:12.5px;color:var(--sub);margin-top:4px">用 Krea 2 的 9 款官方 LoRA 与情绪板定调，出图后用编辑模型收尾。若已升级 Krea 3，可直接在平台完成区域编辑，但单价升至 $270/1K。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--purple)">
+<h4 style="font-size:14px;color:var(--purple)">方案 D · 设计交付流水线（v5 新增）</h4>
+<p style="font-size:13px;margin-top:6px"><b>Ming-Image 0.2（设计稿 + RGBA）→ Qwen 2.1 / Fibo（后期编辑）</b></p>
+<p style="font-size:12.5px;color:var(--sub);margin-top:4px">Ming 负责 UI/电商主图/透明素材，MIT 许可可直接商用交付；需要换装、改字、精修时，把 Ming 的输出交给 Qwen（多参考+RGBA）或 Fibo（合规精修）。<b>Ming 不做通用编辑</b>。</p>
+</div>
+</div>

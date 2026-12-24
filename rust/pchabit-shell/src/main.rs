@@ -10,162 +10,44 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io::Write;
 use std::path::PathBuf;
 use tauri::Manager;
 
 mod backup;
+mod config;
 mod desktop_widget;
+mod dockwin;
 mod hotkey;
 mod icons;
+mod instance;
+mod netprocs;
+mod note;
+mod portal;
+mod proxy;
 mod taskbar;
+mod tray;
 mod webdav;
 
-/// 找壳自己的 `dist` 目录（页面资产由 build.rs 从 WPF 工程原样复制进来）。
-fn dist_dir() -> PathBuf {
-    let mut bases: Vec<PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            bases.push(dir.to_path_buf());
-            if let Some(up2) = dir.parent().and_then(|p| p.parent()) {
-                bases.push(up2.to_path_buf());
-            }
-        }
-    }
-    bases.push(PathBuf::from("."));
-
-    for b in &bases {
-        if b.join("dist").join("pages").exists() {
-            return b.join("dist");
-        }
-    }
-    PathBuf::from("dist")
-}
-
-pub(crate) fn log_line(msg: &str) {
-    // 多线程同时写日志会把行写串（采集线程、小窗线程、IPC 线程都会写），这里串行化
-    static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = LOG_LOCK.lock();
-    let base = std::env::var("TEMP").unwrap_or_else(|_| ".".to_string());
-    let path = PathBuf::from(base).join("pchabit-shell.log");
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "[{}] {msg}", pchabit_datad::today_local());
-    }
-}
-
-/// 全局 AppHandle：后台线程（备份/热键）要发通知时用。
-static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
-
-/// 系统通知（`ShowNotifications` 关掉就只写日志）。
-pub(crate) fn notify(title: &str, body: &str) {
-    log_line(&format!("[通知] {title}：{body}"));
-    if !setting_bool_default("ShowNotifications", true) {
-        return;
-    }
-    let Some(app) = APP_HANDLE.get() else { return };
-    use tauri_plugin_notification::NotificationExt;
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
-        log_line(&format!("[通知] 发系统通知失败：{e}"));
-    }
-}
-
-/// 读 `settings.json` 里的布尔开关（缺文件/缺键用 `default`）。
-pub(crate) fn setting_bool_default(key: &str, default: bool) -> bool {
-    let p = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let Ok(text) = std::fs::read_to_string(p) else {
-        return default;
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return default;
-    };
-    v.get(key).and_then(|x| x.as_bool()).unwrap_or(default)
-}
-
-/// 读 `settings.json` 里的布尔开关（缺文件/缺键一律 false）。
-fn setting_bool(key: &str) -> bool {
-    let p = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let Ok(text) = std::fs::read_to_string(p) else {
-        return false;
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return false;
-    };
-    v.get(key).and_then(|x| x.as_bool()).unwrap_or(false)
-}
-
-/// 读 `settings.json` 里的整数（缺文件/缺键用 `default`）。
-pub(crate) fn setting_i64(key: &str, default: i64) -> i64 {
-    read_setting_value(key)
-        .and_then(|x| x.as_i64())
-        .unwrap_or(default)
-}
-
-/// 读 `settings.json` 里的字符串（缺文件/缺键用 `default`）。
-pub(crate) fn setting_str(key: &str, default: &str) -> String {
-    read_setting_value(key)
-        .and_then(|x| x.as_str().map(|s| s.to_string()))
-        .unwrap_or_else(|| default.to_string())
-}
-
-fn read_setting_value(key: &str) -> Option<serde_json::Value> {
-    let p = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let text = std::fs::read_to_string(p).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    v.get(key).cloned()
-}
-
-/// 内部直接改写一个设置键（不做白名单校验，供程序自己回写时间戳/状态用）。
-pub(crate) fn update_setting_file(key: &str, value: serde_json::Value) {
-    let path = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return;
-    };
-    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return;
-    };
-    let Some(obj) = v.as_object_mut() else {
-        return;
-    };
-    obj.insert(key.to_string(), value);
-    if let Ok(pretty) = serde_json::to_string_pretty(&v) {
-        let _ = std::fs::write(&path, pretty);
-    }
-}
-
-/// 小窗跟随当前主题：`settings.json` 的 `CurrentTheme` 为 light 时用浅色配色。
-fn read_theme_is_light() -> bool {
-    let p = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let Ok(text) = std::fs::read_to_string(p) else {
-        return false;
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return false;
-    };
-    v.get("CurrentTheme")
-        .and_then(|t| t.as_str())
-        .map(|t| t.eq_ignore_ascii_case("light"))
-        .unwrap_or(false)
-}
-
-/// 本地当前小时（UTC+8），用于把"还没到的时段"和"真的零活跃"区分开。
-#[allow(dead_code)]
-fn current_hour() -> i64 {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    ((secs + 8 * 3600) / 3600 % 24) as i64
-}
+// 配置/日志/版本号搬进 `config`，单实例逻辑搬进 `instance`，
+// 桌面便签窗口搬进 `note`，主窗口与托盘搬进 `tray`。
+// 这里重导出，外部模块的 `crate::log_line` / `crate::setup_*` 路径保持不变。
+pub(crate) use config::{
+    dist_dir, log_line, notify, setting_bool, setting_bool_default, setting_i64, setting_str,
+    update_setting_file, VERSION,
+};
+pub(crate) use instance::{signal_existing_instance, take_single_instance};
+pub(crate) use note::{
+    note_desktop_set, note_get, note_pos, notes_desktop, open_note_windows,
+};
+pub(crate) use tray::{
+    add_tray, inject_script, make_window, open_window_at, read_theme_preset, tray_new_note,
+    tray_show,
+};
+pub(crate) use netprocs::{build_netprocs, net_procs, net_procs_impl, netprocs_hide, open_netprocs};
+pub(crate) use portal::{
+    launch_project, open_path, open_url, portal_data, portal_ping, project_icons, shell_execute,
+};
+pub(crate) use proxy::{proxy_cores, start_proxy, stop_proxy};
 
 fn analytics_for(start: &str, end: &str) -> Result<serde_json::Value, String> {
     analytics_period(start, end, start, end)
@@ -284,22 +166,6 @@ fn payload_hardware(report: &serde_json::Value) -> serde_json::Value {
 /// 应用搜索下沉到数据层：分类页进程很多时由这里过滤，不再让前端全量过一遍。
 /// 进程网速排行：直接问 netd 要快照（netd 每连接一线程，可以并发查，不影响宿主那条连接）。
 /// 返回 `{elev, sys:{su,sd,tu,td}, rate:[{n,p,u,d,c,su,sd}], today:[{n,u,d}]}`。
-#[tauri::command]
-async fn net_procs(top: usize)-> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || net_procs_impl(top))
-        .await
-        .map_err(|e| format!("net_procs 工作线程异常：{e}"))?
-}
-
-fn net_procs_impl(top: usize)-> Result<serde_json::Value, String> {
-
-    let mut p = pchabit_collect::netd::Pipe::connect(3)
-        .ok_or_else(|| "netd 未连接（守护进程没起）".to_string())?;
-    let text = p
-        .cmd(&format!("SNAP {}", top.clamp(1, 80)))
-        .ok_or_else(|| "netd 无响应".to_string())?;
-    serde_json::from_str::<serde_json::Value>(&text).map_err(|e| format!("快照解析失败：{e}"))
-}
 
 /// 读日志文件尾部若干行：日志面板用。
 /// 壳与采集宿主都写同一个文件，所以这里能一次看到两侧。
@@ -316,163 +182,7 @@ fn recent_logs(lines: usize) -> serde_json::Value {
     })
 }
 
-/// 打开/收起「进程网速」浮窗（旧版 `NetworkProcessWindow`）。
-/// 无边框、置顶、不进任务栏，失焦自动收起；位置贴主屏右下（任务栏小窗附近）。
-/// 浮窗最近一次「显示」的时刻（毫秒）。失焦自动收起必须按本次显示计时，
-/// 不能按窗口创建时刻——否则预创建/建窗 800ms 之后再唤起，一失焦就立刻收起，看起来像唤不起来。
-static NETPROCS_SHOWN_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// 构建网速浮窗。`visible = false` 用于启动时预创建：先把 WebView2 实例与页面起好并藏起来，
-/// 用户点任务栏小窗时只需 `show()`，省掉首次唤起等待 WebView 初始化（实测 0.5–1.5 s）。
-fn build_netprocs(app: &tauri::AppHandle, visible: bool) -> Result<tauri::WebviewWindow, String> {
-    let (w, h) = (430.0_f64, 560.0_f64);
-    let (mut x, mut y) = (900.0_f64, 240.0_f64);
-    if let Ok(Some(m)) = app.primary_monitor() {
-        let scale = m.scale_factor();
-        let pos = m.position();
-        let size = m.size();
-        x = pos.x as f64 / scale + size.width as f64 / scale - w - 18.0;
-        y = pos.y as f64 / scale + size.height as f64 / scale - h - 72.0;
-    }
-    // 浮窗只用 IPC 与主题，不需要 __PAGES__。注入全量载荷会在这里查库算 14 页数据，
-    // 预创建时跑在主线程上就是一次可见的卡顿，所以只给版本与配色。
-    let (theme, accent) = read_theme_preset();
-    let light_script = format!(
-        "window.__VER__='{}';window.__THEME__={{theme:'{}',accent:'{}'}};",
-        VERSION, theme, accent
-    );
-    let win = tauri::WebviewWindowBuilder::new(
-        app,
-        "netprocs",
-        tauri::WebviewUrl::App("pages/netprocs.html".into()),
-    )
-    .title("实时网速 · 进程排行")
-    .inner_size(w, h)
-    .position(x, y)
-    .decorations(false)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .resizable(false)
-    .visible(visible)
-    .focused(visible)
-    .initialization_script(&light_script)
-    .build()
-    .map_err(|e| format!("创建浮窗失败：{e}"))?;
-
-    let w2 = win.clone();
-    win.on_window_event(move |ev| {
-        if let tauri::WindowEvent::Focused(false) = ev {
-            // 刚显示出来的头 600 ms 忽略失焦：任务栏小窗/主窗口可能在这一瞬抢回焦点
-            let since = now_ms().saturating_sub(
-                NETPROCS_SHOWN_AT.load(std::sync::atomic::Ordering::Relaxed),
-            );
-            if since > 600 {
-                let _ = w2.hide();
-            }
-        }
-    });
-    Ok(win)
-}
-
-/// 显示网速浮窗（旧版 `NetworkProcessWindow`）。窗口不存在时先构建，存在则直接 show。
-pub(crate) fn open_netprocs(app: &tauri::AppHandle) -> Result<(), String> {
-    let t0 = std::time::Instant::now();
-    let win = match app.get_webview_window("netprocs") {
-        Some(w) => w,
-        None => build_netprocs(app, false)?,
-    };
-    // 每次显示都刷新时间戳，失焦保护按本次显示算
-    NETPROCS_SHOWN_AT.store(now_ms(), std::sync::atomic::Ordering::Relaxed);
-
-    // 浮窗常驻内存，主题可能已经被切过；显示前同步一次，避免它停留在旧配色
-    let (theme, accent) = read_theme_preset();
-    let js = format!(
-        "document.documentElement.setAttribute('data-theme','{theme}');\
-         (function(){{var a='{accent}';if(a&&a!=='auto'){{document.documentElement.setAttribute('data-accent',a);}}\
-         else{{document.documentElement.removeAttribute('data-accent');}}}})();"
-    );
-    let _ = win.eval(&js);
-
-    win.show().map_err(|e| format!("显示浮窗失败：{e}"))?;
-    let _ = win.set_focus();
-    // 轮询在隐藏时是停的，不主动刷一次会先显示挂起前的旧数字，随后再跳变
-    let _ = win.eval("if (window.__NP_REFRESH__) window.__NP_REFRESH__();");
-
-    // 量真实延迟：点击（wndproc）→ 这里显示完成
-    let click_at = crate::taskbar::CLICK_AT.load(std::sync::atomic::Ordering::Relaxed);
-    let lag = if click_at == 0 {
-        "—".to_string()
-    } else {
-        format!("{} ms", now_ms().saturating_sub(click_at))
-    };
-    log_line(&format!(
-        "[浮窗] 已显示：点击→显示 {lag}，本函数 {:.1} ms",
-        t0.elapsed().as_secs_f64() * 1000.0
-    ));
-    Ok(())
-}
-
-/// 收起浮窗。走自定义命令而不是前端的 window 插件 API：
-/// `core:window:default` 不含 allow-hide，依赖插件权限时按钮会静默失效（4.12.47 修的正是这个）。
-#[tauri::command]
-fn netprocs_hide(app: tauri::AppHandle) -> Result<(), String> {
-    match app.get_webview_window("netprocs") {
-        Some(w) => {
-            w.hide().map_err(|e| format!("收起浮窗失败：{e}"))?;
-            log_line("[浮窗] 已收起");
-            Ok(())
-        }
-        None => Ok(()),
-    }
-}
-
-/// 用系统默认浏览器打开链接（旧版 `UrlLauncher` 的等价实现）。
-/// 只放行 http/https，避免被页面上任意字符串当成 shell 命令执行。
-#[tauri::command]
-fn open_url(url: String) -> Result<String, String> {
-    let u = url.trim();
-    if !(u.starts_with("http://") || u.starts_with("https://")) {
-        return Err("只允许 http/https 链接".to_string());
-    }
-    #[link(name = "shell32")]
-    extern "system" {
-        fn ShellExecuteW(
-            hwnd: *mut std::ffi::c_void,
-            op: *const u16,
-            file: *const u16,
-            params: *const u16,
-            dir: *const u16,
-            show: i32,
-        ) -> *mut std::ffi::c_void;
-    }
-    fn wide(s: &str) -> Vec<u16> {
-        s.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-    let op = wide("open");
-    let target = wide(u);
-    let rc = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            op.as_ptr(),
-            target.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            1,
-        )
-    };
-    if rc as isize <= 32 {
-        return Err(format!("打开失败（ShellExecute 返回 {}）", rc as isize));
-    }
-    log_line(&format!("[打开链接] {u}"));
-    Ok(u.to_string())
-}
 
 /// 批量取应用图标（32×32 BMP 的 data URL）。前端按进程名查表，取不到就显示占位。
 #[tauri::command]
@@ -587,6 +297,7 @@ fn payload_category(report: &serde_json::Value) -> serde_json::Value {
                 .map(|s| {
                     serde_json::json!({
                         "name": s["name"],
+                        "processName": s["processName"],
                         "value": round1(s["minutes"].as_f64().unwrap_or(0.0)),
                         "color": if s["name"].as_str() == Some("其他") {
                             OTHER_COLOR.to_string()
@@ -876,6 +587,7 @@ fn page_data_blocking(page: &str) -> Result<serde_json::Value, String> {
         "input" => "input.html",
         "reports" => "reports.html",
         "data" => "data.html",
+        "models" => "models.html",
         "settings" => "settings.html",
         other => return Err(format!("未知页面：{other}")),
     };
@@ -904,6 +616,8 @@ fn page_data_blocking(page: &str) -> Result<serde_json::Value, String> {
         "input" => payload_input(),
         "reports" => payload_reports(),
         "data" => payload_data(),
+        // 模型对比页为纯静态数据（内嵌在页面里），不需要查库
+        "models" => serde_json::json!({}),
         "detail" => serde_json::json!({
             "apps": pchabit_datad::app_categories_json(&pchabit_datad::default_db(), 0)
                 .unwrap_or_else(|_| serde_json::json!({ "days": 0, "items": [] }))
@@ -948,6 +662,7 @@ fn all_pages() -> serde_json::Value {
         "input": payload_input(),
         "reports": payload_reports(),
         "data": payload_data(),
+        "models": serde_json::json!({}),
     });
     log_line(&format!(
         "全部载荷就绪（{} 页）：{:.1} ms",
@@ -1969,369 +1684,16 @@ fn payload_settings() -> serde_json::Value {
     })
 }
 
-// 壳的版本号（与 WPF 版对齐，发布时一起改）
-const VERSION: &str = "4.12.61";
-
-// ===== 桌面便签（WPF 的 StickyNotes 悬浮窗在 Rust 侧的替代实现）=====
-
-/// 桌面上该摆哪些便签。
-#[tauri::command]
-fn notes_desktop() -> serde_json::Value {
-    match pchabit_datad::notes_desktop_json(&pchabit_datad::default_db()) {
-        Ok(v) => v,
-        Err(e) => {
-            log_line(&format!("notes_desktop: 读取失败 {e}"));
-            serde_json::json!({ "count": 0, "items": [] })
-        }
-    }
-}
-
-/// 单张便签的内容（桌面便签窗口首次加载时取）。
-#[tauri::command]
-fn note_get(id: String) -> serde_json::Value {
-    let db = pchabit_datad::default_db();
-    match pchabit_datad::notes_json(&db) {
-        Ok(v) => v["items"]
-            .as_array()
-            .and_then(|a| a.iter().find(|n| n["id"].as_str() == Some(id.as_str())))
-            .cloned()
-            .unwrap_or(serde_json::json!({ "id": id, "content": "", "color": "yellow", "pinned": false })),
-        Err(e) => {
-            log_line(&format!("note_get: 读取失败 {e}"));
-            serde_json::json!({ "id": id, "content": "", "color": "yellow", "pinned": false })
-        }
-    }
-}
-
-/// 把当前窗口的位置/尺寸回写库（移动、缩放后各调一次）。
-fn save_note_pos(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
-    let label = format!("note-{id}");
-    let Some(w) = app.get_webview_window(&label) else {
-        return Ok(());
-    };
-    let pos = w.outer_position().map_err(|e| e.to_string())?;
-    let size = w.inner_size().map_err(|e| e.to_string())?;
-    let scale = w.scale_factor().unwrap_or(1.0);
-    if scale <= 0.0 {
-        return Ok(());
-    }
-    pchabit_datad::notes_set_pos(
-        id,
-        pos.x as f64 / scale,
-        pos.y as f64 / scale,
-        size.width as f64 / scale,
-        size.height as f64 / scale,
-    )
-}
-
-#[tauri::command]
-fn note_pos(app: tauri::AppHandle, id: String) -> Result<(), String> {
-    let r = save_note_pos(&app, &id);
-    if let Err(e) = &r {
-        log_line(&format!("[便签] 回写位置失败 {id}：{e}"));
-    }
-    r
-}
-
-/// 放到桌面 / 收回列表。
-#[tauri::command]
-fn note_desktop_set(app: tauri::AppHandle, id: String, on: bool) -> Result<(), String> {
-    pchabit_datad::notes_set_desktop(&id, on)?;
-    if on {
-        open_note_window(&app, &id)?;
-    } else if let Some(w) = app.get_webview_window(&format!("note-{id}")) {
-        let _ = w.close();
-    }
-    log_line(&format!("[便签] {id} {}", if on { "放到桌面" } else { "收回列表" }));
-    Ok(())
-}
-
-/// 建一张桌面便签窗口（无边框、不进任务栏，钉住的置顶）。
-fn open_note_window(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
-    let label = format!("note-{id}");
-    if app.get_webview_window(&label).is_some() {
-        return Ok(());
-    }
-    let list = pchabit_datad::notes_desktop_json(&pchabit_datad::default_db())?;
-    let note = list["items"]
-        .as_array()
-        .and_then(|a| a.iter().find(|n| n["id"].as_str() == Some(id)))
-        .cloned()
-        .ok_or_else(|| format!("便签不在桌面上：{id}"))?;
-    let url = format!("pages/note-desktop.html?note={id}");
-    let w = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
-        .title("便签")
-        .inner_size(
-            note["width"].as_f64().unwrap_or(260.0),
-            note["height"].as_f64().unwrap_or(200.0),
-        )
-        .position(
-            note["left"].as_f64().unwrap_or(120.0),
-            note["top"].as_f64().unwrap_or(120.0),
-        )
-        .decorations(false)
-        .skip_taskbar(true)
-        .always_on_top(note["pinned"].as_bool().unwrap_or(false))
-        .initialization_script(&inject_script())
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let app2 = app.clone();
-    let id2 = id.to_string();
-    let app3 = app.clone();
-    w.on_window_event(move |e| match e {
-        tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-            let _ = save_note_pos(&app2, &id2);
-        }
-        tauri::WindowEvent::Focused(false) => {
-            // 设置页 StickyNotesQuickDismissOnFocusLost：点到别处就自动收起（隐藏，不是关掉）
-            if crate::setting_bool_default("StickyNotesQuickDismissOnFocusLost", false) {
-                if let Some(win) = app3.get_webview_window(&format!("note-{id2}")) {
-                    let _ = win.hide();
-                    log_line(&format!("[便签] {id2} 失焦自动收起"));
-                }
-            }
-        }
-        _ => {}
-    });
-    log_line(&format!("[便签] 桌面窗口已建 {id}"));
-    Ok(())
-}
-
-/// 开机/开窗时把桌面上的便签全部摆出来。
-fn open_note_windows(app: &tauri::AppHandle) {
-    let list = match pchabit_datad::notes_desktop_json(&pchabit_datad::default_db()) {
-        Ok(v) => v,
-        Err(e) => {
-            log_line(&format!("[便签] 读桌面便签失败：{e}"));
-            return;
-        }
-    };
-    let items = list["items"].as_array().cloned().unwrap_or_default();
-    for n in &items {
-        if let Some(id) = n["id"].as_str() {
-            if let Err(e) = open_note_window(app, id) {
-                log_line(&format!("[便签] 开窗失败 {id}：{e}"));
-            }
-        }
-    }
-    if !items.is_empty() {
-        log_line(&format!("[便签] 桌面便签 {} 张", items.len()));
-    }
-}
-
-
 /// 壳里托管的采集宿主（`--host` 时才有值）
-struct HostState(std::sync::Mutex<Option<pchabit_collect::Host>>);
+pub(crate) struct HostState(std::sync::Mutex<Option<pchabit_collect::Host>>);
 
 impl HostState {
-    fn stop(&self) {
+    pub(crate) fn stop(&self) {
         if let Ok(mut guard) = self.0.lock() {
             if let Some(h) = guard.take() {
                 h.stop();
             }
         }
-    }
-}
-
-/// 建主窗口（headless 下由托盘按需调用，所以抽成函数）。
-fn make_window(
-    app: &tauri::AppHandle,
-    inject: &str,
-    url: &str,
-) -> Result<tauri::WebviewWindow, Box<dyn std::error::Error>> {
-    let w = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App(url.into()))
-        .title("PChabit（P5 采集宿主）")
-        .inner_size(1440.0, 940.0)
-        .min_inner_size(1000.0, 640.0)
-        .center()
-        .initialization_script(inject)
-        .build()?;
-    // 标题栏/任务栏的窗口图标（bundle 关掉时不会自动带）
-    let _ = w.set_icon(tauri::image::Image::from_bytes(include_bytes!("../icons/icon.ico"))?);
-    Ok(w)
-}
-
-/// 注入脚本（窗口创建时才需要，故做成函数，托盘开窗时现算）。
-/// 读配色方案（settings.json 的 `ThemePreset` / `ThemeAccent`，缺省 `azure` / `auto`）。
-/// 页面侧的 `theme-boot.js` 会据此给 `<html>` 打 `data-theme` / `data-accent`。
-fn read_theme_preset() -> (String, String) {
-    let p = std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
-        .join("PChabit")
-        .join("settings.json");
-    let fallback = ("azure".to_string(), "auto".to_string());
-    let Ok(text) = std::fs::read_to_string(p) else {
-        return fallback;
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return fallback;
-    };
-    let get = |k: &str| {
-        v.get(k)
-            .and_then(|x| x.as_str())
-            .filter(|s| !s.is_empty())
-            .unwrap_or(if k == "ThemeAccent" { "auto" } else { "azure" })
-            .to_string()
-    };
-    (get("ThemePreset"), get("ThemeAccent"))
-}
-
-/// 注入脚本（窗口创建时才需要，故做成函数，托盘开窗时现算）。
-///
-/// **不再在注入时算全量载荷**：`all_pages()` 要查库聚合 14 页，实测 7.4 s，
-/// 而注入脚本在窗口创建前同步执行，等于每次开窗先冻 7 秒（点任何页都像「未响应」）。
-/// 现在只给版本与配色，页面要数据时按需 `page_data` 取（工作线程，不堵 UI）。
-fn inject_script() -> String {
-    let (theme, accent) = read_theme_preset();
-    format!(
-        "window.__PAGES__ = {{}};window.__VER__ = '{}';window.__THEME__ = {{theme:'{}',accent:'{}'}};",
-        VERSION, theme, accent
-    )
-}
-
-/// headless 的托盘，菜单项对齐 WPF `TrayService.ShowContextMenu`
-/// （显示窗口 / 新建便签 / 便签列表 / — / 退出）。
-/// 托盘必须活到进程结束，否则 Drop 会把图标摘掉，所以在这里 forget。
-fn add_tray(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-    use tauri::tray::TrayIconBuilder;
-
-    let show = MenuItem::with_id(&app, "show", "显示窗口", true, None::<&str>)?;
-    let new_note = MenuItem::with_id(&app, "newnote", "新建便签", true, None::<&str>)?;
-    let note_list = MenuItem::with_id(&app, "notes", "便签列表", true, None::<&str>)?;
-    let sep = PredefinedMenuItem::separator(&app)?;
-    let quit = MenuItem::with_id(&app, "quit", "退出采集", true, None::<&str>)?;
-    let menu = Menu::with_items(&app, &[&show, &new_note, &note_list, &sep, &quit])?;
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.ico"))?;
-
-    let tray = TrayIconBuilder::with_id("pchabit")
-        .icon(icon)
-        .tooltip("PChabit 采集宿主（后台运行中）")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        // 左键单击按常规认知就是「打开主窗口」（右键才是菜单）
-        .on_tray_icon_event(|tray, event| {
-            use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let app = tray.app_handle();
-                let app2 = app.clone();
-                let _ = app.run_on_main_thread(move || tray_show(&app2, "托盘左键"));
-            }
-        })
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "show" => tray_show(app, "托盘菜单"),
-            "newnote" => {
-                // 托盘「新建便签」：真建一张、放桌面、直接把窗口摆出来（光标进去就能打字）。
-                // 之前只是把便签页里的输入框聚焦，等于没建，用户看着像没反应。
-                let app2 = app.clone();
-                let _ = app.run_on_main_thread(move || match tray_new_note(&app2) {
-                    Ok(id) => log_line(&format!("[壳] 托盘：已新建桌面便签 {id}")),
-                    Err(e) => log_line(&format!("[壳] 托盘新建便签失败：{e}")),
-                });
-            }
-            "notes" => {
-                // 有窗口就复用（直接跳便签页），没有才新建，避免每次点都关掉仪表盘
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.show();
-                    let _ = w.unminimize();
-                    let _ = w.set_focus();
-                    let _ = w.eval("location.href='app.html?p=notes'");
-                    log_line("[壳] 托盘：便签列表（复用已有窗口）");
-                } else {
-                    open_window_at(app, "app.html?p=notes", "托盘：便签列表");
-                }
-            }
-            "quit" => {
-                if let Some(state) = app.try_state::<HostState>() {
-                    state.stop();
-                }
-                log_line("[壳] 托盘：退出采集宿主");
-                app.exit(0);
-            }
-            _ => {}
-        })
-        .build(&app)?;
-
-    std::mem::forget(tray);
-    Ok(())
-}
-
-/// 托盘的「打开主窗口」：有窗口就亮出来，没有就现建一个（左键与菜单「显示」共用）。
-pub(crate) fn tray_show(app: &tauri::AppHandle, from: &str) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-        log_line(&format!("[壳] {from}：显示已有窗口"));
-    } else {
-        match make_window(app, &inject_script(), "app.html") {
-            Ok(_) => log_line(&format!("[壳] {from}：已打开仪表盘窗口")),
-            Err(e) => log_line(&format!("[壳] {from}开窗失败：{e}")),
-        }
-    }
-}
-
-/// 托盘「新建便签」：写库 → 标记为桌面便签 → 开悬浮窗，返回新便签 id。
-pub(crate) fn tray_new_note(app: &tauri::AppHandle) -> Result<String, String> {
-    let id = pchabit_datad::notes_create_blank("yellow")?;
-    // 新纸条给个错开的起始位置（库里的默认是 -1，会贴到屏幕左上角）
-    let n = pchabit_datad::notes_desktop_json(&pchabit_datad::default_db())
-        .ok()
-        .and_then(|v| v["count"].as_u64())
-        .unwrap_or(0) as f64;
-    let step = (n % 6.0) * 26.0;
-    pchabit_datad::notes_set_pos(&id, 260.0 + step, 200.0 + step, 300.0, 220.0)?;
-    pchabit_datad::notes_set_desktop(&id, true)?;
-    open_note_window(app, &id)?;
-    if let Some(w) = app.get_webview_window(&format!("note-{id}")) {
-        let _ = w.set_focus();
-    }
-    Ok(id)
-}
-
-/// 托盘里「打开某个页面」：先关掉旧窗口再按目标地址开一个（换页只需重建，代价极小）。
-pub(crate) fn open_window_at(app: &tauri::AppHandle, url: &str, what: &str) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.close();
-        std::thread::sleep(std::time::Duration::from_millis(300));
-    }
-    match make_window(app, &inject_script(), url) {
-        Ok(_) => log_line(&format!("[壳] {what}（已开窗）")),
-        Err(e) => log_line(&format!("[壳] {what} 开窗失败：{e}")),
-    }
-}
-
-/// 单实例锁：占一个本地端口当互斥量（第二实例绑不上就转给第一个实例）。
-/// 不引新依赖，进程死了端口自动释放。
-fn take_single_instance() -> Option<std::net::TcpListener> {
-    std::net::TcpListener::bind("127.0.0.1:18765").ok()
-}
-
-/// 第二个实例被锁挡住时：让已经在跑的那个把窗口亮出来，然后自己退出。
-/// 桌面/任务栏快捷方式点一下就是这个路径，否则会「点了没反应」。
-fn signal_existing_instance(cmd: Option<&str>) -> bool {
-    use std::io::{Read, Write};
-    match std::net::TcpStream::connect_timeout(
-        &std::net::SocketAddr::from(([127, 0, 0, 1], 18765)),
-        std::time::Duration::from_millis(800),
-    ) {
-        Ok(mut s) => {
-            let _ = s.set_write_timeout(Some(std::time::Duration::from_millis(800)));
-            let line = format!("{}\n", cmd.unwrap_or("SHOW").trim().to_uppercase());
-            let _ = s.write_all(line.as_bytes());
-            let _ = s.flush();
-            // 等一句 ACK，读不到也算发出去过
-            let _ = s.set_read_timeout(Some(std::time::Duration::from_millis(800)));
-            let mut buf = [0u8; 16];
-            let _ = s.read(&mut buf);
-            true
-        }
-        Err(_) => false,
     }
 }
 
@@ -2444,6 +1806,24 @@ fn main() {
             app_search,
             app_icons,
             open_url,
+            launch_project,
+            project_icons,
+            start_proxy,
+            stop_proxy,
+            proxy_cores,
+            dockwin::dock_data,
+        open_path,
+        portal_ping,
+        portal_data,
+            dockwin::dock_resize,
+            dockwin::dock_ready,
+            dockwin::dock_hover,
+            dockwin::dock_running,
+            dockwin::dock_launch,
+            dockwin::dock_open_main,
+            dockwin::dock_new_note,
+            dockwin::dock_status,
+            dockwin::dock_toggle,
             net_procs,
             netprocs_hide,
             recent_logs
@@ -2457,7 +1837,7 @@ fn main() {
         })
         .setup(move |app| {
             // 后台线程（备份/热键）发通知要用的全局句柄
-            let _ = APP_HANDLE.set(app.handle().clone());
+            config::set_app_handle(app.handle().clone());
             // 采集宿主随壳启动：单写者约束在 Host 内部（WPF 在跑就拒绝）
             app.manage(HostState(std::sync::Mutex::new(None)));
 
@@ -2643,6 +2023,10 @@ fn main() {
                 }
                 Some(w)
             };
+
+            // 桌面 Dock：与 AppDock 共用 %APPDATA%\AppDock\config.json，
+            // 配置开启时随壳常驻（headless 也显示，关掉主窗口不影响）。
+            dockwin::startup(app.handle().clone());
 
             // 无论带不带 --host 都启动采集：过去只有 --host 才采集，一旦计划任务那一路的进程崩掉，
             // 用户手动打开的 GUI 只读不采，数据就整段空白（4.12.48 崩溃后 11:57→14:30 就是空档）。

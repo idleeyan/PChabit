@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>PChabit Dock</title>
+<script src="theme-boot.js"></script>
+<style>
+  html, body {
+    margin: 0; width: 100%; height: 100%;
+    /* 必须是「几乎全透明」而不是 alpha=0：Windows 分层窗口对 alpha=0 的像素
+       不做命中测试，自动隐藏留下的 3px 细条会点不到、Dock 永远滑不出来。 */
+    background: rgba(0, 0, 0, 0.01); overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  #dock {
+    position: absolute; left: 0; top: 0;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; box-sizing: border-box;
+    width: max-content; height: max-content;
+  }
+  #dock.v { flex-direction: column; }
+  #dock.card {
+    background: rgba(22, 27, 36, .82);
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 18px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .35);
+  }
+  .slot {
+    position: relative; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px;
+    cursor: pointer; border-radius: 11px;
+    transition: background .12s;
+  }
+  .slot:hover { background: rgba(127, 127, 127, .22); }
+  .slot img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .slot .ph {
+    width: 100%; height: 100%; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(127, 127, 127, .28); color: #fff;
+    font-weight: 600; font-size: 18px;
+  }
+  .divider { flex: none; position: relative; }
+  #dock:not(.v) .divider { width: 10px; height: 26px; }
+  #dock.v .divider { width: 26px; height: 10px; }
+  .divider::after {
+    content: ""; position: absolute; background: rgba(127, 127, 127, .5);
+  }
+  #dock:not(.v) .divider::after { left: 4px; top: 0; bottom: 0; width: 1px; }
+  #dock.v .divider::after { top: 4px; left: 0; right: 0; height: 1px; }
+  .slot .dot {
+    position: absolute; width: 5px; height: 5px; border-radius: 50%;
+    background: #3ccf7a; box-shadow: 0 0 4px rgba(0, 0, 0, .55);
+    display: none; pointer-events: none;
+  }
+  #dock:not(.v) .slot .dot { bottom: -6px; left: 50%; transform: translateX(-50%); }
+  #dock.v .slot .dot { left: -6px; top: 50%; transform: translateY(-50%); }
+  .slot.running .dot { display: block; }
+  /* 快速便签入口（kind=note）：自带矢量图标，点击走 dock_new_note 而不是启动程序 */
+  .slot.note img { width: 80%; height: 80%; }
+</style>
+</head>
+<body>
+<div id="dock"></div>
+<script>
+(function () {
+  var DATA = null;
+  var CFG = {};
+  var BASE = 44, GAP = 8, VERT = false, ZOOM = true;
+  var NAT = [];
+  var readyOnce = false;
+  var inside = false;
+  var hideTimer = null;
+
+  function invoke(cmd, args) {
+    if (!window.__TAURI__ || !window.__TAURI__.core) return Promise.reject('IPC 不可用');
+    return window.__TAURI__.core.invoke(cmd, args || {});
+  }
+  function n(v, d) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
+
+  function applyPadding() {
+    var z = BASE * 0.15; // 放大 1.3 倍时两侧各多出的空间
+    var box = document.getElementById('dock');
+    if (VERT) {
+      box.style.padding = '8px ' + (6 + z) + 'px 8px ' + (12 + z) + 'px';
+    } else {
+      box.style.padding = (6 + z) + 'px 8px ' + (12 + z) + 'px';
+    }
+  }
+
+  function measure(showWhenReady) {
+    var box = document.getElementById('dock');
+    var r = box.getBoundingClientRect();
+    var w = Math.ceil(r.width), h = Math.ceil(r.height);
+    invoke('dock_resize', { width: w, height: h }).catch(function () { });
+    // 量完再记一次常态中心，供悬停放大计算（布局变化后重新取）
+    NAT = [];
+    var kids = Array.prototype.slice.call(box.children);
+    Array.prototype.forEach.call(box.querySelectorAll('.slot'), function (s) {
+      var sr = s.getBoundingClientRect();
+      NAT.push({
+        el: s,
+        c: VERT ? (sr.top + sr.height / 2) : (sr.left + sr.width / 2)
+      });
+    });
+    if (showWhenReady && !readyOnce) {
+      readyOnce = true;
+      setTimeout(function () { invoke('dock_ready').catch(function () { }); }, 30);
+    }
+    return kids.length;
+  }
+
+  function resetSizes() {
+    NAT.forEach(function (o) {
+      o.el.style.width = BASE + 'px';
+      o.el.style.height = BASE + 'px';
+    });
+  }
+
+  function zoomAt(px, py) {
+    if (!ZOOM || !NAT.length) return;
+    var pos = VERT ? py : px;
+    var reach = BASE * 1.85;
+    var scales = [];
+    var want = 0;
+    NAT.forEach(function (o) {
+      var d = Math.abs(pos - o.c);
+      var k = Math.max(0, Math.min(1, 1 - d / reach));
+      var sm = k * k * (3 - 2 * k);
+      var sc = 1 + 0.3 * sm;
+      scales.push(sc);
+      want += BASE * sc;
+    });
+    var box = document.getElementById('dock');
+    var gaps = Math.max(0, box.children.length - 1) * GAP;
+    var avail = (VERT ? window.innerHeight : window.innerWidth) - 16;
+    var squeeze = 1;
+    if (want + gaps > 0) {
+      squeeze = Math.min(1, Math.max(0.72, (avail - gaps) / want));
+    }
+    NAT.forEach(function (o, i) {
+      var size = Math.max(20, BASE * scales[i] * squeeze);
+      o.el.style.width = size + 'px';
+      o.el.style.height = size + 'px';
+    });
+  }
+
+  // 顶栏重新开启 Dock 时，壳会调用它重新安排一次自动收起
+  window.__dockRearm = function () { scheduleHide(1200); };
+
+  function scheduleHide(ms) {
+    if (!CFG.autohide) return;
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () {
+      if (!inside) invoke('dock_hover', { inside: false }).catch(function () { });
+    }, ms || 420);
+  }
+
+  function pollRunning() {
+    if (!DATA) return;
+    invoke('dock_running').then(function (list) {
+      var set = {};
+      (list || []).forEach(function (s) { set[String(s).toLowerCase()] = true; });
+      Array.prototype.forEach.call(document.querySelectorAll('.slot'), function (s) {
+        var stem = String(s.dataset.exe || '').split(/[\\/]/).pop()
+          .replace(/\.exe$/i, '').toLowerCase();
+        s.classList.toggle('running', !!set[stem]);
+      });
+    }).catch(function () { });
+  }
+
+  function stemOf(exe) {
+    return String(exe || '').split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
+  }
+
+  function launch(slot) {
+    var name = slot.dataset.name || '';
+    var exe = slot.dataset.exe || '';
+    var args = [];
+    try { args = JSON.parse(slot.dataset.args || '[]'); } catch (e) { }
+    var admin = slot.dataset.admin === '1';
+    invoke('dock_launch', { exe: exe, args: args, admin: admin, name: name })
+      .catch(function (e) { slot.title = name + '：' + e; });
+  }
+
+  // 快速便签：调壳的 dock_new_note（写库 + 开悬浮窗），然后收起 Dock 别挡着新便签
+  function newNote(slot) {
+    slot.title = '正在新建便签…';
+    invoke('dock_new_note').then(function (id) {
+      slot.title = '快速便签：' + id;
+      inside = false;
+      invoke('dock_hover', { inside: false }).catch(function () { });
+    }).catch(function (e) {
+      slot.title = '新建便签失败：' + e;
+    });
+  }
+
+  var NOTE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+    '<rect x="9" y="7" width="46" height="50" rx="9" fill="#ffd75e"/>' +
+    '<rect x="17" y="20" width="30" height="4" rx="2" fill="#b98d14" opacity=".62"/>' +
+    '<rect x="17" y="30" width="30" height="4" rx="2" fill="#b98d14" opacity=".62"/>' +
+    '<rect x="17" y="40" width="19" height="4" rx="2" fill="#b98d14" opacity=".62"/>' +
+    '<path d="M56 6l-1.6 6.2L60 10z" fill="#8a5a00"/>' +
+    '</svg>';
+  var NOTE_ICON = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NOTE_SVG);
+
+  function noteIcon() {
+    var img = new Image();
+    img.src = NOTE_ICON;
+    img.alt = '';
+    return img;
+  }
+
+  window.renderDock = function (d) {
+    DATA = d;
+    CFG = (d && d.cfg) || {};
+    BASE = Math.max(32, Math.min(96, n(CFG.icon, 44)));
+    GAP = Math.max(2, Math.min(32, n(CFG.gap, 8)));
+    VERT = CFG.edge === 'left' || CFG.edge === 'right';
+    ZOOM = CFG.zoom !== false;
+
+    var box = document.getElementById('dock');
+    box.className = (VERT ? 'v' : '') + (CFG.clear === false ? ' card' : '');
+    box.style.gap = GAP + 'px';
+    box.innerHTML = '';
+    var items = (d && d.items) || [];
+    items.forEach(function (it) {
+      if (it.divider) {
+        var dv = document.createElement('div');
+        dv.className = 'divider';
+        box.appendChild(dv);
+        // 分隔线本身不是按钮：不继续往下生成槽位，否则会多出一个空图标（显示成「?」）
+        return;
+      }
+      var isNote = it.kind === 'note';
+      var s = document.createElement('div');
+      s.className = 'slot' + (it.running ? ' running' : '') + (isNote ? ' note' : '');
+      s.dataset.kind = it.kind || '';
+      s.dataset.exe = it.exe || '';
+      s.dataset.args = JSON.stringify(it.args || []);
+      s.dataset.admin = it.admin ? '1' : '0';
+      s.dataset.name = it.name || '';
+      s.title = isNote ? '快速便签 · 新建' : (it.name || stemOf(it.exe));
+      if (it.icon) {
+        var img = new Image();
+        img.src = it.icon;
+        img.alt = '';
+        img.onerror = function () {
+          img.remove();
+          s.appendChild(makePh(it.name || it.exe));
+        };
+        s.appendChild(img);
+      } else if (isNote) {
+        s.appendChild(noteIcon());
+      } else {
+        s.appendChild(makePh(it.name || it.exe));
+      }
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      s.appendChild(dot);
+      s.addEventListener('click', function () { if (isNote) newNote(s); else launch(s); });
+      s.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        invoke('dock_open_main').catch(function () { });
+      });
+      box.appendChild(s);
+    });
+
+    applyPadding();
+    resetSizes();
+    measure(items.length > 0);
+    if (items.length > 0) {
+      pollRunning();
+      setTimeout(function () { measure(false); }, 60);
+      scheduleHide(1200);
+    }
+  };
+
+  function makePh(label) {
+    var ph = document.createElement('div');
+    ph.className = 'ph';
+    ph.textContent = String(label || '?').trim().charAt(0).toUpperCase();
+    return ph;
+  }
+
+  // 空白处右键 = 打开 PChabit 主窗口
+  document.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    invoke('dock_open_main').catch(function () { });
+  });
+
+  document.documentElement.addEventListener('mouseenter', function () {
+    inside = true;
+    clearTimeout(hideTimer);
+    invoke('dock_hover', { inside: true }).catch(function () { });
+  });
+  document.documentElement.addEventListener('mouseleave', function () {
+    inside = false;
+    scheduleHide(420);
+  });
+  document.addEventListener('mousemove', function (e) {
+    zoomAt(e.clientX, e.clientY);
+  }, { passive: true });
+  document.addEventListener('mouseleave', function () {
+    resetSizes();
+  });
+
+  // 页面自己拉一次数据；壳在配置变化时也会 push 新的 renderDock
+  function pull() {
+    invoke('dock_data').then(function (d) {
+      if (d && d.items && d.items.length) {
+        renderDock(d);
+      } else {
+        setTimeout(pull, 800);
+      }
+    }).catch(function () {
+      setTimeout(pull, 1500);
+    });
+  }
+  pull();
+  setInterval(pollRunning, 2000);
+})();
+</script>
+</body>
+</html>
